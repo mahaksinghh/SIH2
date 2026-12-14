@@ -1,6 +1,9 @@
 #ifndef STREESURE_READER_H
 #define STREESURE_READER_H
 #include "protocol.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
 typedef enum { IDLE, DETECT, VERIFY_CONFIG, WAIT_REACTION, ACQUIRE, QUALITY,
  CALIBRATE, CLASSIFY, PACK, TRANSMIT, COMPLETE, FAILED, CANCELLED } phase;
 typedef struct {
@@ -33,4 +36,7 @@ typedef struct {
 int reader_begin(reader *,reader_io,uint32_t,uint32_t,uint16_t,uint16_t,uint16_t);
 int reader_step(reader *);
 int reader_cancel(reader *);
+#ifdef __cplusplus
+}
+#endif
 #endif

@@ -16,6 +16,7 @@ fault signal_check(sample s,limits c);
 uint16_t crc16(const uint8_t *p,size_t n);
 int packet_valid(const uint8_t *p,size_t n);
 int calibration_valid(const uint8_t *p,size_t n,uint16_t expected);
+int calibration_decode(const uint8_t *,size_t,uint16_t,analyte,double *,double *);
 int linear(double raw,double intercept,double slope,double lo,double hi,double *out);
 #ifdef __cplusplus
 }

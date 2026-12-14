@@ -16,5 +16,18 @@ int main(void){
  for(int i=0;i<100;i++){uint8_t p[25]={0};p[0]=(uint8_t)i;uint16_t c=crc16(p,23);p[23]=(uint8_t)c;p[24]=(uint8_t)(c>>8);if(i%10==0)p[i%23]^=1;assert(packet_valid(p,25)==(i%10!=0));}
  uint8_t cal[38]={1,0,0,2};uint16_t c=crc16(cal,36);cal[36]=(uint8_t)c;cal[37]=(uint8_t)(c>>8);assert(calibration_valid(cal,38,1));assert(!calibration_valid(cal,38,2));cal[4]^=1;assert(!calibration_valid(cal,38,1));
  double out=-1;assert(linear(5,10,2,1,100,&out)==0&&out==20);assert(linear(0,0,2,1,100,&out)==-1&&out==20);assert(linear(60,0,2,1,100,&out)==1&&out==20);assert(linear(NAN,0,2,1,100,&out)==2&&out==20);
+ double intercept=0,slope=0;
+ cal[4]^=1;
+ assert(!calibration_decode(cal,38,1,GLU,&intercept,&slope));
+ cal[11]=64; /* LE binary32 slope 2 */
+ c=crc16(cal,36);cal[36]=(uint8_t)c;cal[37]=(uint8_t)(c>>8);
+ assert(calibration_decode(cal,38,1,GLU,&intercept,&slope)&&slope==2&&intercept==0);
+ assert(!calibration_decode(cal,38,1,TG,&intercept,&slope));
+ assert(!calibration_decode(cal,37,1,GLU,&intercept,&slope));
+ assert(linear(-1,0,2,1,100,&out)==2);
+ assert(crc16((const uint8_t *)"123456789",9)==0x29b1);
+ assert(!packet_valid(cal,24)&&!packet_valid(NULL,25));
+ C((analyte)3,123,9,INVALID);C(GLU,INFINITY,9,INVALID);
+ l.start=l.end;assert(signal_check(s,l)==CONFIG);
  puts("PASS: native C boundary, signal, packet, calibration checks (synthetic only)");return 0;
 }
