@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { EngineeringValidationView } from './components/EngineeringValidationView';
 import { Navbar } from './components/Navbar';
 import { SideMenuDrawer } from './components/SideMenuDrawer';
 import { DemoTourBar } from './components/DemoTourBar';
@@ -52,7 +53,7 @@ export default function App() {
     }
     return null;
   });
-  const [activeTab, setActiveTab] = useState<string>('landing');
+  const [activeTab, setActiveTab] = useState<string>(() => window.location.pathname === '/validation' ? 'engineering_validation' : 'landing');
   const [currentLanguage, setCurrentLanguage] = useState<LanguageCode>('hi');
   // Phase 8: restore the server-side HttpOnly session. LocalStorage is no longer
   // treated as proof of authentication.
@@ -259,6 +260,8 @@ export default function App() {
 
       {/* 3. Main Views Container */}
       <main className="flex-1">
+        {activeTab === 'engineering_validation' && <EngineeringValidationView />}
+        {activeTab === 'smart_kit' && <div className="max-w-5xl mx-auto p-4"><a href="/validation" className="underline text-rose-800">Engineering validation (synthetic only)</a></div>}
         {/* LANDING PAGE */}
         {activeTab === 'landing' && (
           <LandingPage
