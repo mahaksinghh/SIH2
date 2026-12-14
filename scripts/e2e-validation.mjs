@@ -128,7 +128,11 @@ check('clinical intelligence', intelligence.response.ok && intelligence.body.cli
 const saved = await request(`/api/users/${userId}/screenings`, {
   method: 'POST', body: JSON.stringify(screeningResult),
 }, userCookie);
-check('screening persistence', saved.response.ok && saved.body.screening?.id === screeningId);
+// The storage record and the submitted screening result have distinct IDs.
+const storedId = saved.body.screening?.id;
+const readback = await request(`/api/users/${userId}/screenings`, {}, userCookie);
+check('screening persistence', saved.response.ok && Boolean(storedId) && readback.response.ok &&
+  readback.body.screenings?.some(row => row.id === storedId && row.result?.id === screeningId && row.result.level === screeningResult.level));
 
 const consent = await request(`/api/users/${userId}/consents`, {
   method: 'POST', body: JSON.stringify({ purpose: 'care_coordination', granted: true, version: '2026-09-01' }),

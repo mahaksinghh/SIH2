@@ -25,6 +25,8 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npx --no-install tsx --test engineering/tests/bench.test.ts
+      - run: npm run check:phase16 && npm run check:phase17 && npm run audit:medical-copy && npm run check:knowledge
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run build
       - run: npx playwright install --with-deps chromium

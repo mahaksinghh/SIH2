@@ -20,6 +20,7 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 
 app.disable('x-powered-by');
+app.set('json replacer',(key:string,value:unknown)=>key==='passwordHash'||key==='password_hash'?undefined:value);
 app.use(requestId);
 app.use(securityHeaders);
 app.use(express.json({ limit: '256kb' }));
