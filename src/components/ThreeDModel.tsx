@@ -8,6 +8,7 @@ interface ThreeDModelProps {
 }
 
 export const ThreeDModel: React.FC<ThreeDModelProps> = ({ initialMode = 'pcos', interactive = true }) => {
+  const [unavailable,setUnavailable]=useState(false);
   const mountRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<'normal' | 'pcos'>(initialMode);
   const [selectedHotspot, setSelectedHotspot] = useState<string | null>('ovary');
@@ -41,7 +42,16 @@ export const ThreeDModel: React.FC<ThreeDModelProps> = ({ initialMode = 'pcos', 
     cameraRef.current = camera;
 
     // Renderer
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      const canvas=document.createElement('canvas');
+      const context=canvas.getContext('webgl2',{antialias:true,alpha:true,powerPreference:'high-performance'});
+      if(!context){setUnavailable(true);return}
+      renderer=new THREE.WebGLRenderer({canvas,context,alpha:true,antialias:true});
+    } catch {
+      setUnavailable(true);
+      return;
+    }
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -314,6 +324,9 @@ export const ThreeDModel: React.FC<ThreeDModelProps> = ({ initialMode = 'pcos', 
     cameraRef.current.position.z = newZoom;
   };
 
+  if(unavailable)return <p role="status" className="p-6 text-slate-100 bg-slate-900 rounded-xl">
+    The 3D viewer requires WebGL 2. You can still use the screening and education tools.
+  </p>;
   return (
     <div id="interactive-3d-pelvic-anatomy" className="relative w-full rounded-xl bg-slate-950 border border-slate-700/80 overflow-hidden shadow-2xl">
       {/* Blueprint background grid */}

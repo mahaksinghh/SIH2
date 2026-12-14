@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {chromium,firefox} from '@playwright/test'
 const root=process.cwd(),temp=mkdtempSync(tmpdir()+'/streesure-')
-const dir=root+'/verification-artifacts'
+const dir=process.env.STREESURE_TEST_ARTIFACTS || root+'/verification-artifacts'
 mkdirSync(dir,{recursive:true})
 process.chdir(temp)
 symlinkSync(root+'/dist','dist')
@@ -144,7 +144,7 @@ try{
  browser=await firefox.launch()
  const ff=await browser.newPage()
  ff.setDefaultTimeout(15000)
- ff.on('pageerror',e=>crashes.push(e.message))
+ ff.on('pageerror',e=>{console.error(e.message);crashes.push(e.message)})
  await ff.goto(base+'/validation')
  await ff.locator('#btn-demo-guest').click()
  await ff.getByLabel(/Synthetic concentration/).fill('126')
@@ -154,6 +154,17 @@ try{
  await ff.screenshot({path:dir+'/firefox.png'})
  await ff.getByText(/Administrator access and enabled evidence/).waitFor()
  await ff.goto(base+'/')
+ await ff.locator('#hero-primary-cta').waitFor()
+ await ff.addInitScript(()=>{
+  const original=HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext=function(kind,...args){
+   if(kind==='webgl2')return null
+   return original.call(this,kind,...args)
+  }
+ })
+ await ff.reload()
+ await ff.getByText(/3D viewer requires WebGL/).first().waitFor()
+ console.log('PASS landing page fallback without WebGL 2')
  await ff.locator('#hero-primary-cta').click()
  await ff.locator('#btn-screening-next').waitFor()
  await ff.locator('#demo-switch-admin').click()

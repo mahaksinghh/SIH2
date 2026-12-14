@@ -20,6 +20,8 @@ run_suite(){
  npm audit --omit=dev
  (cd "$out/kit"; bash scripts/run_host_tests.sh)
  STREESURE_TEST_ARTIFACTS="$out/browser" npm run verify
+ test -s "$out/browser/chromium.zip"
+ test -s "$out/browser/plots-analysis.png"
  git diff --exit-code HEAD --
  test "$revision" = "$(git rev-parse HEAD)"
 }
