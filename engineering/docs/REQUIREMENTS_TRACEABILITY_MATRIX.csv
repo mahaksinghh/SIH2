@@ -47,7 +47,7 @@ AC-03,All seven previously pending software implementations completed.,Yes,Local
 AC-04,BLE adapter integration implemented.,Yes,Local software suite,PASS,flows.mjs mockReader,,Software checklist only
 AC-05,Mock BLE regression tests passed.,Yes,Local software suite,PASS,bench.test.ts,,Software checklist only
 AC-06,Calibration dashboard functional.,Yes,Local software suite,PASS,flows.mjs calibration,,Software checklist only
-AC-07,Calibration graphs functional.,Yes,Local software suite,PASS,plots.png,,Software checklist only
+AC-07,Calibration graphs functional.,Yes,Local software suite,PASS,plots-analysis.png,,Software checklist only
 AC-08,Calibration mathematical tests passed.,Yes,Local software suite,PASS,test_lock.py and test_analysis.py,,Software checklist only
 AC-09,CAPA backend functional.,Yes,Local software suite,PASS,integration.mjs,,Software checklist only
 AC-10,CAPA frontend functional.,Yes,Local software suite,PASS,closed.png,,Software checklist only

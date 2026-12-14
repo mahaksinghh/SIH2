@@ -19,12 +19,11 @@ run_suite(){
  npm ci
  npm audit --omit=dev
  (cd "$out/kit"; bash scripts/run_host_tests.sh)
- npm run verify
+ STREESURE_TEST_ARTIFACTS="$out/browser" npm run verify
  git diff --exit-code HEAD --
  test "$revision" = "$(git rev-parse HEAD)"
 }
 trap 'rc=$?; python3 engineering/tools/verify_report.py "$out/regression.log" "$revision" --exit-code "$rc" > "$out/summary.json"' EXIT
 run_suite > "$out/regression.log" 2>&1
-cp -R verification-artifacts "$out/browser"
 python3 engineering/tools/release_gate.py > "$out/gate.json" && exit 1
 python3 -c 'import sys,json;assert json.load(open(sys.argv[1]))["release"]=="BLOCKED"' "$out/gate.json"

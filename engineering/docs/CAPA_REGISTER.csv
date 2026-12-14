@@ -1,6 +1,6 @@
 ID,Scope,Observed,Change,Verification,Independent disposition
 ENG-01,T4-04,Volatile bench results,Validated frame history on private volume,20 rows retrieved after restart,Pending real bench review
-ENG-02,L2,Missing fit and residual views,Versioned analysis and controls,plots.png and test_lock.py,Pending analytical review
+ENG-02,L2,Missing fit and residual views,Versioned analysis and controls,plots-analysis.png and test_lock.py,Pending analytical review
 ENG-03,Governance,Unstructured corrective actions,Structured fields and immutable transitions,closed.png and integration.mjs,Pending quality review
 ENG-04,Integrity,Insufficient tamper and recovery coverage,Atomic linked records and restore checks,security.mjs,Pending deployment review
 ENG-05,Trace,Insufficient conflict and provenance visibility,Review ledger and control linkage,bench.test.ts and flows.mjs,Pending evidence review

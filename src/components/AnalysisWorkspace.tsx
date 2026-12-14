@@ -19,12 +19,19 @@ function Plots({report}:{report:any}){
  <figure key={b}><figcaption>{title} · {a} vs {b} (concentrations in mg/dL)</figcaption>
  <ResponsiveContainer width="100%" height={250}><ScatterChart>
  <XAxis dataKey={a} type="number" name={a}/><YAxis dataKey={b} type="number" name={b}/><Tooltip/><Legend/>
- {['fit','validate'].map((s,i)=><Scatter key={s} name={s} data={points.filter((p:any)=>p.subset===s)} fill={i?'#be123c':'#0369a1'}/>)}
- {a==='raw'&&<Scatter name="Linear fit" data={curve.map(p=>({...p,reference:p.predicted}))} line fill="#166534"/>}
+ {['fit','validate'].map((s,i)=><Scatter isAnimationActive={false} key={s} name={s} data={points.filter((p:any)=>p.subset===s)} fill={i?'#be123c':'#0369a1'}/>)}
+ {a==='raw'&&<Scatter isAnimationActive={false} name="Linear fit" data={curve.map(p=>({...p,reference:p.predicted}))} line fill="#166534"/>}
  {b==='residual'&&<ReferenceLine y={0}/>}</ScatterChart></ResponsiveContainer></figure>)}
- <h4>Bias by strip lot (%)</h4><ResponsiveContainer width="100%" height={240}><BarChart data={grouped}><XAxis dataKey="level"/><YAxis/><Tooltip/><Legend/>{lots.map((lot,i)=><Bar key={lot} dataKey={'Lot '+lot} fill={i?'#be123c':'#0369a1'}/>)}</BarChart></ResponsiveContainer>
+ <h4>Bias by strip lot (%)</h4><ResponsiveContainer width="100%" height={240}><BarChart data={grouped}><XAxis dataKey="level"/><YAxis/><Tooltip/><Legend/>{lots.map((lot,i)=><Bar isAnimationActive={false} key={lot} dataKey={'Lot '+lot} fill={i?'#be123c':'#0369a1'}/>)}</BarChart></ResponsiveContainer>
  {key==='glucose'?<><h4>Glucose within tolerance · target 95%</h4>
- <ResponsiveContainer width="100%" height={200}><BarChart data={x.glucose_by_lot}><XAxis dataKey="lot"/><YAxis domain={[0,1]}/><Bar dataKey="fraction" fill="#0369a1"/><ReferenceLine y={0.95} stroke="red"/><Tooltip/></BarChart></ResponsiveContainer></>:<p>Target · absolute bias and CV ≤ {limit}%</p>}
+ <ResponsiveContainer width="100%" height={200}><BarChart data={x.glucose_by_lot}><XAxis dataKey="lot"/><YAxis domain={[0,1]}/><Bar isAnimationActive={false} dataKey="fraction" fill="#0369a1"/><ReferenceLine y={0.95} stroke="red"/><Tooltip/></BarChart></ResponsiveContainer></>:<><p>Target · absolute bias and CV ≤ {limit}%</p>
+ <ResponsiveContainer width="100%" height={240}><BarChart data={x.levels.map((l:any)=>({...l,label:l.lot+' / '+l.level}))}>
+ <XAxis dataKey="label"/><YAxis unit="%"/><Legend/><Tooltip/>
+ <Bar dataKey="bias_pct" name="Bias" fill="#0369a1" isAnimationActive={false}/>
+ <Bar dataKey="cv_pct" name="CV" fill="#be123c" isAnimationActive={false}/>
+ <ReferenceLine y={limit} ifOverflow="extendDomain" stroke="#991b1b"/>
+ <ReferenceLine y={-limit} ifOverflow="extendDomain" stroke="#991b1b"/>
+ </BarChart></ResponsiveContainer></>}
  <button onClick={()=>{const a=document.createElement('a');a.href='data:application/octet-stream;base64,'+btoa(String.fromCharCode(...x.artifact_hex.match(/../g).map((s:string)=>parseInt(s,16))));a.download=key+'-'+report.version+'.bin';a.click()}}>Download provisional coefficients</button>
  </div>
 }
