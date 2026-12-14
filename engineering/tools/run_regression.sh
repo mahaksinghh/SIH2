@@ -7,6 +7,7 @@ npm run audit:medical-copy
 npm run check:knowledge
 python3 -m compileall -q engineering/tools
 bash engineering/tools/native_verify.sh
+bash engineering/tools/parity.sh
 python3 -m unittest discover -s engineering/tests -v
 npx --no-install tsx --test engineering/tests/bench.test.ts
 npm run lint
