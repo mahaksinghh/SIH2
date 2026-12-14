@@ -1,7 +1,7 @@
 name: Engineering validation
 on:
   push:
-    branches: [main, 'validation/**']
+    branches: [main, 'validation/**', 'codex/validation-regression']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -23,10 +23,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npx --no-install tsx --test engineering/tests/bench.test.ts
       - run: npm run lint
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx engineering/tests/integration.mjs | tee integration.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-integration
+          path: integration.log
   firmware:
     runs-on: ubuntu-latest
     steps:

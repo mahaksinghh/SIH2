@@ -17,6 +17,20 @@ const idPattern=/^[a-f0-9-]{36}$/;
 const safeToken=(x:unknown)=>typeof x==='string'&&/^[A-Za-z0-9._-]{1,80}$/.test(x);
 async function save(dir:string,id:string,value:unknown){await fs.mkdir(path.join(root(),dir),{recursive:true,mode:0o700});await fs.writeFile(path.join(root(),dir,id+'.json'),JSON.stringify(value),{flag:'wx',mode:0o600});}
 async function list(dir:string){let names:string[];try{names=await fs.readdir(path.join(root(),dir));}catch(e:any){if(e.code==='ENOENT')return [];throw e;}return Promise.all(names.filter(n=>n.endsWith('.json')&&idPattern.test(n.slice(0,-5))).map(async n=>JSON.parse(await fs.readFile(path.join(root(),dir,n),'utf8'))));}
+const steps=['Open','Investigating','Planned','Implemented','Regression','Awaiting review','Closed','Reopened'];
+async function cases(){
+ const events=await list('events');
+ return (await list('problems')).map(p=>{
+  const history=events.filter(e=>e.problemId===p.id).sort((a,b)=>a.index-b.index);
+  const current=history.at(-1);
+  return {...p,history,state:current?.state??'Open',regressionAfter:history.filter(e=>e.state==='Regression').at(-1)?.date??p.date};
+ });
+}
+async function advance(p:any,state:string,actor:string,fields:object){
+ const index=p.history.length;
+ const id=hash(p.id+'-'+index).slice(0,36);
+ await save('events',id,{id,index,problemId:p.id,state,actor,date:new Date().toISOString(),...fields});
+}
 const wrap=(fn:(req:Request,res:Response)=>Promise<unknown>)=>(req:Request,res:Response)=>{void fn(req,res).catch(()=>res.status(500).json({error:'Validation storage unavailable'}));};
 export function mountValidationEvidence(app:Express){
  const admin=requireRole('ADMIN');
@@ -37,10 +51,10 @@ export function mountValidationEvidence(app:Express){
   const {commit,firmware,calibration}=req.query;
   if(typeof commit!=='string'||!(/^[a-f0-9]{40}$/.test(commit))||typeof firmware!=='string'||typeof calibration!=='string'||!safeToken(firmware)||!safeToken(calibration))return res.status(400).json({error:'Exact revision required'});
   const records=(await list('evidence')).map(r=>({...r,integrity:intact(r)}));
-  return res.json(assessTrace(records,await list('reviews'),await list('problems'),await list('closures'),{commit,firmware,calibration}));
+  return res.json(assessTrace(records,await list('reviews'),await cases(),(await list('events')).filter(x=>x.state==='Closed'),{commit,firmware,calibration}));
  }));
  app.get('/api/validation/status',wrap(async(_req,res)=>{
-  const evidence=await list('evidence'),reviews=await list('reviews'),problems=await list('problems'),closures=await list('closures');
+  const evidence=await list('evidence'),reviews=await list('reviews'),problems=await cases(),closures=(await list('events')).filter(x=>x.state==='Closed');
   return res.json({release:'BLOCKED',tests,records:evidence.map(({content,...x})=>({...x,integrity:intact(evidence.find(r=>r.id===x.id))})),reviews,problems,closures});
  }));
  app.post('/api/validation/evidence',wrap(async(req,res)=>{
@@ -65,12 +79,21 @@ export function mountValidationEvidence(app:Express){
   const b=req.body||{};if(!revisionValid(b)||!tests.includes(b.testId)||typeof b.description!=='string'||!b.description.trim()||b.description.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Invalid problem'});
   const id=crypto.randomUUID();await save('problems',id,{id,testId:b.testId,description:b.description,commit:b.commit,firmware:b.firmware,calibration:b.calibration,actor:(req as any).auth.user.id,date:new Date().toISOString()});return res.status(201).json({id});
  }));
+ app.post('/api/validation/transitions',wrap(async(req,res)=>{
+  const b=req.body||{},actor=(req as any).auth.user.id;
+  const p=(await cases()).find(p=>p.id===b.problemId);
+  const next=p?.state==='Reopened'?'Investigating':steps[steps.indexOf(p?.state)+1];
+  if(!p||!next||next==='Closed'||next!==b.state||b.noPatientData!==true||typeof b.note!=='string'||!b.note.trim()||b.note.length>2000)
+   return res.status(400).json({error:'Invalid transition or missing note'});
+  await advance(p,next,actor,{note:b.note});
+  return res.status(201).json({state:next});
+ }));
  app.post('/api/validation/closures',wrap(async(req,res)=>{
   const b=req.body||{},actor=(req as any).auth.user.id;
-  const problem=(await list('problems')).find(x=>x.id===b.problemId),row=(await list('evidence')).find(x=>x.id===b.evidenceId);
+  const problem=(await cases()).find(x=>x.id===b.problemId),row=(await list('evidence')).find(x=>x.id===b.evidenceId);
   const reviews=await list('reviews');
   const superseded=row&&(await list('evidence')).some(x=>x.testId===row.testId&&x.environment===row.environment&&x.commit===row.commit&&x.firmware===row.firmware&&x.calibration===row.calibration&&x.result==='FAIL'&&x.date>=row.date);
-  if(!problem||!row||superseded||!requiredEnvironments(problem.testId).includes(row.environment)||row.commit!==problem.commit||row.firmware!==problem.firmware||row.calibration!==problem.calibration||row.date<=problem.date||problem.actor===actor||row.tester===actor||row.testId!==problem.testId||row.result!=='PASS'||!intact(row)||!reviews.some(x=>x.evidenceId===row.id&&x.sha256===row.sha256&&x.decision==='ACCEPT')||reviews.some(x=>x.evidenceId===row.id&&x.decision==='REJECT')||typeof b.rootCause!=='string'||!b.rootCause.trim()||b.rootCause.length>2000||typeof b.fix!=='string'||!b.fix.trim()||b.fix.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Independent closure and reviewed regression evidence required'});
-  const id=crypto.randomUUID();await save('closures',id,{id,problemId:problem.id,evidenceId:row.id,actor,rootCause:b.rootCause,fix:b.fix,date:new Date().toISOString()});return res.status(201).json({id});
+  if(!problem||problem.state!=='Awaiting review'||!row||row.date<=problem.regressionAfter||superseded||!requiredEnvironments(problem.testId).includes(row.environment)||row.commit!==problem.commit||row.firmware!==problem.firmware||row.calibration!==problem.calibration||row.date<=problem.date||problem.actor===actor||row.tester===actor||row.testId!==problem.testId||row.result!=='PASS'||!intact(row)||!reviews.some(x=>x.evidenceId===row.id&&x.sha256===row.sha256&&x.decision==='ACCEPT')||reviews.some(x=>x.evidenceId===row.id&&x.decision==='REJECT')||typeof b.rootCause!=='string'||!b.rootCause.trim()||b.rootCause.length>2000||typeof b.fix!=='string'||!b.fix.trim()||b.fix.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Independent closure and reviewed regression evidence required'});
+  await advance(problem,'Closed',actor,{evidenceId:row.id,rootCause:b.rootCause,fix:b.fix});return res.status(201).json({state:'Closed'});
  }));
 }

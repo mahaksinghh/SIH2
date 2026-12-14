@@ -1,0 +1,110 @@
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdtempSync,symlinkSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import assert from 'node:assert/strict'
+import {chromium} from '@playwright/test'
+const root=process.cwd(),temp=mkdtempSync(tmpdir()+'/streesure-')
+process.chdir(temp)
+symlinkSync(root+'/dist','dist')
+Object.assign(process.env,{NODE_ENV:'production',PORT:'31879',HOST:'127.0.0.1',SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',STREESURE_VALIDATION_DIR:temp+'/vault',STREESURE_VALIDATION_ENABLED:'true'})
+const {database}=await import('../../server/database.ts')
+const {createSession}=await import('../../server/auth.ts')
+const base='http://127.0.0.1:31879', cookies={}
+let child,browser
+async function stop(){
+ if(child&&child.exitCode===null&&!child.signalCode){const done=once(child,'exit');child.kill();await done}
+}
+async function start(){
+ child=spawn(process.execPath,['dist/server.cjs'],{stdio:['ignore','pipe','inherit']})
+ await Promise.race([new Promise(resolve=>child.stdout.on('data',b=>{if(b.toString().includes('server running'))resolve()})),once(child,'exit').then(()=>{throw Error('startup failed')})])
+}
+async function api(path,status,user='a',body,extra={}){
+ const r=await fetch(base+'/api/validation/'+path,{method:body?'POST':'GET',headers:{connection:'close',cookie:'streesure_session='+(cookies[user]||''),'content-type':'application/json',...extra},body:JSON.stringify(body)})
+ assert.equal(r.status,status,path+' returned '+r.status)
+ console.log('PASS',path.split('?')[0],status)
+ return r.json()
+}
+try{
+ for(const id of ['a','b','u','admin_demo_01']){
+ await database.upsertUser({id,role:id==='u'?'USER':'ADMIN',email:id+'@example.invalid',phone:id,fullName:id,createdAt:new Date().toISOString(),preferredLanguage:'en'})
+ cookies[id]=(await createSession(id)).token
+ }
+ await start()
+ await api('status',401,'none')
+ const profile=await fetch(base+'/api/users',{method:'POST',headers:{cookie:'streesure_session='+cookies.u,'content-type':'application/json'},body:JSON.stringify({id:'u',fullName:'User',role:'ADMIN'})})
+ assert.equal(profile.status,403)
+ await api('status',403,'u')
+ await api('status',403,'admin_demo_01')
+ await api('evidence',403,'a',{}, {'sec-fetch-site':'cross-site'})
+ await api('evidence',415,'a',{}, {'content-type':'text/plain'})
+ const revision={commit:'a'.repeat(40),firmware:'fw1',calibration:'v1'}
+ const sample={...revision,noPatientData:true,testId:'T3-01',result:'PASS',environment:'NATIVE',content:'synthetic fixture'}
+ await api('evidence',400,'a',{...sample,noPatientData:false})
+ await api('evidence',400,'a',{...sample,content:'x'.repeat(100001)})
+ await api('simulate',400,'a',{analyte:'glucose',value:99})
+ assert.equal((await api('simulate',200,'a',{analyte:'glucose',value:99,hours:8})).category,'Normal')
+ const problemId=(await api('problems',201,'a',{...sample,description:'fixture'})).id
+ const move=(state,status=201)=>api('transitions',status,'a',{problemId,state,note:'fixture',noPatientData:true})
+ await move('Closed',400)
+ for(const state of ['Investigating','Planned','Implemented','Regression'])await move(state)
+ async function reviewed(fields){
+ const {id}=await api('evidence',201,'a',{...sample,...fields})
+ const review={evidenceId:id,decision:'ACCEPT'}
+ await api('reviews',400,'a',review)
+ await api('reviews',201,'b',review)
+ return {problemId,evidenceId:id,rootCause:'fixture cause',fix:'fixture fix',noPatientData:true}
+ }
+ await move('Awaiting review')
+ for(const fields of [{environment:'SIMULATED'},{firmware:'other'}]) await api('closures',400,'b',await reviewed(fields))
+ const closure=await reviewed({})
+ await api('closures',400,'a',closure)
+ await api('closures',201,'b',closure)
+ await stop();await start()
+ const trace=()=>api('traceability?'+new URLSearchParams(revision),200)
+ const t=await trace()
+ assert.equal(t.requirements.length,13)
+ assert.equal(t.release,'BLOCKED')
+ assert.deepEqual(t.openProblems,[])
+ assert.deepEqual(t.tests.find(x=>x.testId==='T3-01').missing,['ESP32'])
+ await move('Reopened')
+ assert.deepEqual((await trace()).openProblems,[problemId])
+ const path='vault/evidence/'+closure.evidenceId+'.json'
+ const row=JSON.parse(readFileSync(path))
+ writeFileSync(path,JSON.stringify({...row,result:'FAIL'}))
+ await api('evidence/'+row.id,409)
+ assert.deepEqual((await trace()).openProblems,[problemId])
+ console.log('PASS restart, trace and metadata tampering')
+ browser=await chromium.launch()
+ const context=await browser.newContext({viewport:{width:390,height:844}})
+ await context.addCookies([{url:base,name:'streesure_session',value:cookies.a}])
+ const page=await context.newPage()
+ page.setDefaultTimeout(5000)
+ page.on('pageerror',e=>console.error(e.message))
+ await page.goto(base+'/validation')
+ await page.locator('#btn-demo-guest').click()
+ await page.getByLabel(/Synthetic concentration/).fill('99')
+ await page.getByText('Run simulation').click()
+ assert.equal(await page.getByText(/SIMULATED: 99/).count(),0)
+ await page.getByLabel(/Hours since/).fill('8')
+ await page.getByText('Run simulation').click()
+ await page.getByText(/SIMULATED: 99 mg\/dL — Normal/).waitFor()
+ await page.getByLabel('Commit SHA').fill(revision.commit)
+ await page.getByLabel('Firmware',{exact:true}).fill('fw1')
+ await page.getByLabel('Calibration',{exact:true}).fill('v1')
+ await page.getByText('Assess selected revision').click()
+ await page.getByText(/SR-13: Evidence incomplete/).waitFor()
+ await page.getByLabel(/No patient or personal data/).check()
+ await page.getByLabel('Action or evidence reference').fill('synthetic investigation')
+ await page.getByText('Move to Investigating').click()
+ await page.getByText('Move to Planned').waitFor()
+ const levels=['A','B'].map(lot=>({lot,level:'control',n:2,bias_pct:1,cv_pct:2}))
+ const curve={slope:1,intercept:0,fit_lot:'A',levels,glucose_by_lot:levels.map(({lot})=>({lot,fraction:1,gap:0}))}
+ const report={status:'ANALYSIS ONLY synthetic',raw_sha256:'a'.repeat(64),split_sha256:'b'.repeat(64),results:{glucose:curve,cholesterol:curve,triglycerides:curve}}
+ await page.getByLabel('Calibration analysis JSON').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))})
+ await page.locator('.recharts-surface').first().waitFor()
+ console.log('PASS CAPA transition and synthetic calibration chart')
+ console.log('PASS mobile Chromium fasting, classification and revision trace')
+}finally{
+ await browser?.close();await stop();process.chdir(root);rmSync(temp,{recursive:true,force:true})
+}
