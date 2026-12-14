@@ -1,0 +1,13 @@
+{
+  "status": "UNAPPROVED",
+  "strip": null,
+  "board": null,
+  "sensor": null,
+  "measuring_ranges": null,
+  "reaction_windows": null,
+  "curve": null,
+  "rounding": "proposed nearest whole mg/dL",
+  "counts": "proposed 30 x 3 days, 100 packets",
+  "unit": "proposed mg/dL",
+  "combined_indicator": false
+}
