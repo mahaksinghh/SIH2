@@ -1,0 +1,2 @@
+# Engineering validation (research only)
+Run `cd engineering/firmware && pio test -e native` then `pio test -e esp32dev` on attached board. Firmware main deliberately blocks acquisition until actual sensor/pinout and strip insert are approved. Unity tests exercise pure logic, not hardware. Packet layout is the supplied 25-byte little-endian protocol, CRC16/CCITT-FALSE. No blood or patient data before IEC approval. Proposed rounding: nearest whole mg/dL, awaiting approval.
