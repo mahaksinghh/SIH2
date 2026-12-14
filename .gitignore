@@ -12,3 +12,4 @@ engineering/firmware/.pio/
 __pycache__/
 
 server/data/
+verification-artifacts/

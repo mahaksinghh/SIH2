@@ -1,13 +1,17 @@
-import {measurements,mockReader} from './flows.mjs'
+import {measurements,mockReader,calibration} from './flows.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdtempSync,symlinkSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
-import {chromium} from '@playwright/test'
+import {mkdirSync} from 'node:fs'
+import {chromium,firefox} from '@playwright/test'
 const root=process.cwd(),temp=mkdtempSync(tmpdir()+'/streesure-')
+const dir=root+'/verification-artifacts'
+mkdirSync(dir,{recursive:true})
 process.chdir(temp)
 symlinkSync(root+'/dist','dist')
+symlinkSync(root+'/engineering','engineering')
 Object.assign(process.env,{RATE_LIMIT_MAX:'1000',NODE_ENV:'production',PORT:'31879',HOST:'127.0.0.1',SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',STREESURE_VALIDATION_DIR:temp+'/vault',STREESURE_VALIDATION_ENABLED:'true'})
 const {database}=await import('../../server/database.ts')
 const {createSession}=await import('../../server/auth.ts')
@@ -73,15 +77,16 @@ try{
  assert.deepEqual((await trace()).openProblems,[problemId])
  const path='vault/evidence/'+closure.evidenceId+'.json'
  const row=JSON.parse(readFileSync(path))
- writeFileSync(path,JSON.stringify({...row,result:'FAIL'}))
- await api('evidence/'+row.id,409)
+ writeFileSync(path,JSON.stringify({...row,record:{...row.record,result:'FAIL'}}))
+ await api('evidence/'+row.record.id,409)
  assert.deepEqual((await trace()).openProblems,[problemId])
  console.log('PASS restart, trace and metadata tampering')
  browser=await chromium.launch()
  const context=await browser.newContext({viewport:{width:390,height:844}})
  await context.addCookies([{url:base,name:'streesure_session',value:cookies.a}])
+ await context.tracing.start({screenshots:true,snapshots:true})
  const page=await context.newPage()
- page.setDefaultTimeout(5000)
+ page.setDefaultTimeout(12000)
  page.on('pageerror',e=>console.error(e.message))
  await page.goto(base+'/validation')
  await page.locator('#btn-demo-guest').click()
@@ -107,6 +112,20 @@ try{
  await page.locator('.recharts-surface').first().waitFor()
  console.log('PASS CAPA transition and synthetic calibration chart')
  await mockReader(page)
+ await page.screenshot({path:dir+'/history.png'})
+ await calibration(page,api,dir)
+ await context.tracing.stop({path:dir+'/chromium.zip'})
+ await browser.close()
+ browser=await firefox.launch()
+ const ff=await browser.newPage()
+ await ff.goto(base+'/validation')
+ await ff.locator('#btn-demo-guest').click()
+ await ff.getByLabel(/Synthetic concentration/).fill('126')
+ await ff.getByLabel(/Hours since/).fill('8')
+ await ff.getByText('Run simulation').click()
+ await ff.getByText(/SIMULATED: 126 mg/).waitFor()
+ await ff.screenshot({path:dir+'/firefox.png'})
+ console.log('PASS Firefox browser simulation')
  console.log('PASS mobile Chromium fasting, classification and revision trace')
  await stop()
  process.env.NODE_ENV='development'

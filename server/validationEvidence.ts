@@ -1,3 +1,4 @@
+import {execFile} from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -16,8 +17,32 @@ function intact(row:any){
 const revisionValid=(b:any)=>typeof b.commit==='string'&&/^[a-f0-9]{40}$/.test(b.commit)&&safeToken(b.firmware)&&safeToken(b.calibration);
 const idPattern=/^[a-f0-9-]{36}$/;
 const safeToken=(x:unknown)=>typeof x==='string'&&/^[A-Za-z0-9._-]{1,80}$/.test(x);
-async function save(dir:string,id:string,value:unknown){await fs.mkdir(path.join(root(),dir),{recursive:true,mode:0o700});await fs.writeFile(path.join(root(),dir,id+'.json'),JSON.stringify(value),{flag:'wx',mode:0o600});}
-async function list(dir:string){let names:string[];try{names=await fs.readdir(path.join(root(),dir));}catch(e:any){if(e.code==='ENOENT')return [];throw e;}return Promise.all(names.filter(n=>n.endsWith('.json')&&idPattern.test(n.slice(0,-5))).map(async n=>JSON.parse(await fs.readFile(path.join(root(),dir,n),'utf8'))));}
+async function save(dir:string,id:string,value:unknown){
+ const folder=path.join(root(),dir);
+ await fs.mkdir(folder,{recursive:true,mode:0o700});
+ const body=JSON.stringify(value);
+ const temp=path.join(folder,'.'+crypto.randomUUID());
+ await fs.writeFile(temp,JSON.stringify({record:value,checksum:hash(body)}),{flag:'wx',mode:0o600});
+ try{await fs.link(temp,path.join(folder,id+'.json'))}
+ finally{await fs.unlink(temp)}
+}
+async function list(dir:string){
+ const folder=path.join(root(),dir);
+ let names:string[];
+ try{names=await fs.readdir(folder)}catch(e:any){if(e.code==='ENOENT')return [];throw e}
+ const rows=[];
+ for(const name of names.filter(n=>n.endsWith('.json')&&idPattern.test(n.slice(0,-5)))){
+  const stored=JSON.parse(await fs.readFile(path.join(folder,name),'utf8'));
+  const row=stored.record??stored;
+  if(row.id!==name.slice(0,-5))throw Error('Identity mismatch');
+  if(stored.record&&hash(JSON.stringify(row))!==stored.checksum){
+   if(dir!=='evidence')throw Error('Record integrity failure');
+   row.digest=null;
+  }
+  rows.push(row);
+ }
+ return rows;
+}
 const steps=['Open','Investigating','Planned','Implemented','Regression','Awaiting review','Closed','Reopened'];
 async function cases(){
  const events=await list('events');
@@ -32,7 +57,7 @@ async function advance(p:any,state:string,actor:string,fields:object){
  const id=hash(p.id+'-'+index).slice(0,36);
  await save('events',id,{id,index,problemId:p.id,state,actor,date:new Date().toISOString(),...fields});
 }
-const wrap=(fn:(req:Request,res:Response)=>Promise<unknown>)=>(req:Request,res:Response)=>{void fn(req,res).catch(()=>res.status(500).json({error:'Validation storage unavailable'}));};
+const wrap=(fn:(req:Request,res:Response)=>Promise<unknown>)=>(req:Request,res:Response)=>{void fn(req,res).catch((e)=>res.status(e?.code==='EEXIST'?409:500).json({error:'Validation storage unavailable'}));};
 export function mountValidationEvidence(app:Express){
  const admin=requireRole('ADMIN');
  app.use('/api/validation',admin,(req,res,next)=>{
@@ -41,8 +66,45 @@ export function mountValidationEvidence(app:Express){
   if(process.env.STREESURE_VALIDATION_ENABLED!=='true')return res.status(503).json({error:'Engineering evidence service disabled'});
   if(req.method!=='GET'&&req.headers['sec-fetch-site']==='cross-site')return res.status(403).json({error:'Cross-site write rejected'});
   if(req.method!=='GET'&&!req.is('application/json'))return res.status(415).json({error:'JSON required'});
+  if(!['GET','POST'].includes(req.method))return res.status(405).json({error:'Append only'});
+  if(req.method==='POST'&&req.headers.origin){
+   try{if(new URL(req.headers.origin).host!==req.headers.host)throw Error()}
+   catch{return res.status(403).json({error:'Origin mismatch'})}
+  }
   next();
  });
+ app.post('/api/validation/analysis',wrap(async(req,res)=>{
+  const {action,version,readings,split,fitLot,rationale}=req.body||{};
+  const actor=(req as any).auth.user.id;
+  if(!Number.isInteger(version)||version<1||version>65535||!['calibration','lock','repeat','verify'].includes(action))
+   return res.status(400).json({error:'Valid version and action required'});
+  const dir=action==='calibration'||action==='verify'?'profiles':'limits';
+  const id=hash(dir+version).slice(0,36);
+  const existing=(await list(dir)).find(x=>x.id===id);
+  if(action==='verify'){
+   const candidate=req.body.report;
+   if(!existing||!candidate||candidate.sha256!==existing.sha256||hash(JSON.stringify(candidate.analysis))!==existing.sha256)
+    return res.status(409).json({error:'Profile does not match stored version'});
+   return res.json(existing);
+  }
+  if(existing&&action!=='repeat')return res.status(409).json({error:'Version already locked'});
+  if(action==='repeat'&&!existing)return res.status(409).json({error:'Lock the baseline first'});
+  if(typeof readings!=='string'||!readings.trim()||(action==='calibration'&&(!safeToken(fitLot)||typeof split!=='string'))||
+     (action==='lock'&&(typeof rationale!=='string'||!rationale.trim()||rationale.length>500)))
+   return res.status(400).json({error:'Invalid analysis inputs'});
+  const result=await new Promise<string|null>(resolve=>{
+   const proc=execFile('python3',[path.resolve('engineering/tools/bench_analysis.py')],{timeout:15000,maxBuffer:8000000},
+    (err,out)=>resolve(err?null:out));
+   proc.stdin?.on('error',()=>resolve(null));
+   proc.stdin?.end(JSON.stringify({action,version,readings,split,fitLot,locked:existing?.analysis}));
+  });
+  if(!result)return res.status(422).json({error:'Check CSV schema, level split, sample counts and locked baseline'});
+  const analysis=JSON.parse(result);
+  const record={id,version,analysis,sha256:hash(JSON.stringify(analysis)),actor,date:new Date().toISOString(),
+    rationale:action==='lock'?rationale:undefined,status:'ENGINEERING ONLY'};
+  if(action!=='repeat')await save(dir,id,record);
+  return res.status(201).json(record);
+ }));
  app.get('/api/validation/measurements',wrap(async(_req,res)=>{
   const rows=await list('measurements');
   return res.json(rows.sort((a,b)=>b.timestamp-a.timestamp));

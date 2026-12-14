@@ -55,3 +55,51 @@ export async function mockReader(page){
  assert.equal(await page.getByText(/glucose: 99 mg/).count(),0)
  console.log('PASS T4-02/03/06 mock GATT disconnect, recovery, history and nine faults')
 }
+export function controls(){
+ let readings='analyte,lot,level_id,set,reading_id,known_mgdl,raw\n',split='analyte,level_id,set\n'
+ for(const a of ['glucose','cholesterol','triglycerides'])for(const y of [50,100,150]){
+  const set=y===150?'validate':'fit'
+  split+=a+','+y+','+set+'\n'
+  for(const lot of ['A','B'])for(const n of [0,1])readings+=[a,lot,y,set,lot+y+n,y,y/2+(lot==='B'?1:0)].join(',')+'\n'
+ }
+ return {readings,split}
+}
+export async function calibration(page,api,dir){
+ const file=(label,contents)=>page.getByLabel(label,{exact:true}).setInputFiles({name:'fixture.csv',mimeType:'text/csv',buffer:Buffer.from(contents)})
+ const click=name=>page.getByRole('button',{name,exact:true}).click()
+ const wait=text=>page.getByText(text,{exact:true}).waitFor()
+ const {split,readings}=controls()
+ await page.getByLabel('Study version').fill('17')
+ await page.getByLabel('Fit lot').fill('A')
+ await file('Readings CSV','bad')
+ await file('Split CSV',split)
+ await click('Generate calibration')
+ await page.getByText(/Check CSV schema/).waitFor()
+ await file('Readings CSV',readings)
+ await click('Generate calibration');await wait('Calibration generated')
+ for(const a of ['cholesterol','triglycerides','glucose']){
+  await page.getByLabel('Plot analyte').selectOption(a)
+  await page.locator('[data-testid=analysis-plots] svg.recharts-surface').nth(3).waitFor()
+ }
+ await page.getByTestId('analysis-plots').screenshot({path:dir+'/plots.png'})
+ const dl=page.waitForEvent('download')
+ await click('Download analysis report')
+ const saved=await (await dl).path()
+ await page.getByLabel('Saved profile JSON').setInputFiles(saved)
+ await click('Verify saved profile');await wait('Version verified')
+ const report=JSON.parse((await import('node:fs')).readFileSync(saved))
+ assert.equal(report.analysis.results.glucose.artifact_hex.length,76)
+ report.analysis.results.glucose.slope=0
+ await api('analysis',409,'a',{action:'verify',version:17,report})
+ const baseline='day,card_id,r,g,b\n'+'2026-01-01,A,1,2,3\n'.repeat(30)
+ await file('Readings CSV',baseline)
+ await page.getByLabel('Approval rationale').fill('Synthetic envelope fixture')
+ await click('Approve and lock day one');await wait('Day one locked')
+ await click('Approve and lock day one');await page.getByText(/Version already locked/).waitFor()
+ const all=baseline+'2026-01-02,A,1,2,3\n'.repeat(30)+'2026-01-03,A,2,2,3\n'.repeat(30)
+ await api('analysis',422,'a',{action:'repeat',version:17,readings:all.replace('A,1','A,0')})
+ await file('Readings CSV',all)
+ await click('Analyze three days');await wait('Three-day analysis complete')
+ await page.getByText(/"within_day1_envelope": false/).waitFor()
+ console.log('PASS CSV rejection, graphs, profile verification, frozen envelope and three days')
+}

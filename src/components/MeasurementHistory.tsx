@@ -36,7 +36,7 @@ export function MeasurementHistory(){
  <option value="">None</option>{faults.map((f,i)=><option key={f} value={i+1}>{f}</option>)}</select></label>
  {fault?<p role="alert" data-testid="fault">SIMULATED — {faults[Number(fault)-1]}. Measurement suppressed.</p>:<>
  <button onClick={simulate}>Save synthetic control</button>
- <BenchBluetoothPanel key={commit} persist={save}/></>}
+ <div key={commit}><BenchBluetoothPanel persist={save}/></div></>}
  {error&&<p role="alert">{error}</p>}
  <details><summary>Inspect measurements ({rows.length})</summary>{rows.map(r=><details key={r.id}>
  <summary>{r.source} · device {r.device} · {r.timestamp}</summary>
