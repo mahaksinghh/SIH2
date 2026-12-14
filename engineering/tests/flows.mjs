@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {crc16} from '../../src/hardware/benchPacket.ts'
 export function frame(timestamp,device=42){
@@ -102,4 +103,64 @@ export async function calibration(page,api,dir){
  await click('Analyze three days');await wait('Three-day analysis complete')
  await page.getByText(/"within_day1_envelope": false/).waitFor()
  console.log('PASS CSV rejection, graphs, profile verification, frozen envelope and three days')
+}
+export async function lifecycle(page,api,cookies,base,dir){
+ const label=name=>['Severity','Result','Problem','Regression evidence'].includes(name)?page.getByRole('combobox',{name,exact:true}):page.getByLabel(name,{exact:true})
+ const button=name=>page.getByRole('button',{name,exact:true})
+ const upload=(name,body)=>page.locator('input[accept=".csv,.txt,.json"]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(body)})
+ const post=async(path,name)=>{
+  console.log("UI submitting",path)
+  const pending=page.waitForResponse(r=>r.url().endsWith('/validation/'+path)&&r.request().method()==='POST')
+  await button(name).click()
+  const response=await pending
+  assert.equal(response.status(),201,path)
+  const status=await api('status',200)
+  if(path==='problems')return status.problems.find(x=>x.description==='Browser fixture')
+  if(path==='evidence')return status.records.find(x=>x.sha256===createHash('sha256').update('Browser regression fixture').digest('hex'))
+ }
+ await page.getByLabel(/Problem description/).fill('Browser fixture')
+ for(const [k,v] of Object.entries({'Responsible owner':'qa','Requirement ID':'SR-07','Expected behavior':'expected','Observed behavior':'observed','Target date':'2027-01-01'}))await label(k).fill(v)
+ await label('Severity').selectOption('High')
+ const {id}=await post('problems','Create problem')
+ const article=page.locator('article').filter({hasText:'Browser fixture'})
+ async function move(state){
+  console.log("UI transition",state)
+  const form=article.locator('form')
+  await form.locator('textarea').fill('reason for '+state)
+  if(state==='Implemented')await form.locator('input').fill('synthetic implementation record')
+  await form.getByText('Move to '+state,{exact:true}).click()
+  await article.locator('strong').filter({hasText:new RegExp(state+'$')}).waitFor()
+ }
+ for(const s of ['Investigating','Planned','Implemented','Regression'])await move(s)
+ await label('Result').selectOption('PASS')
+ await label('No patient or personal data').check()
+ await upload('synthetic.txt','Browser regression fixture')
+ const row=await post('evidence','Save immutable evidence')
+ await move('Awaiting review')
+ await page.context().addCookies([{url:base,name:'streesure_session',value:cookies.b}])
+ await page.reload()
+ if(await page.locator('#btn-demo-guest').isVisible())await page.locator('#btn-demo-guest').click()
+ await button('Inspect T3-01 '+row.id.slice(0,8)).click()
+ await page.getByText('Browser regression fixture',{exact:true}).waitFor()
+ await post('reviews','ACCEPT')
+ await label('No patient or personal data in problem records').check()
+ await label('Problem').selectOption(id)
+ await label('Regression evidence').selectOption(row.id)
+ for(const k of ['Root cause','Corrective action','Preventive action','Closure reason'])await label(k).fill('Synthetic '+k)
+ await post('closures','Submit independent closure')
+ await article.getByText(/T3-01 · Closed/).waitFor()
+ await article.screenshot({path:dir+'/closed.png'})
+ await move('Reopened')
+ const state=(await api('status',200)).problems.find(p=>p.id===id)
+ assert.equal(state.history.length,7)
+ assert.equal(state.history[5].reviewer,'b')
+ assert.equal(state.history[6].reopeningReason,'reason for Reopened')
+ for(const [k,v] of [['Commit SHA','a'.repeat(40)],['Firmware','fw1'],['Calibration','v1']])await label(k).fill(v)
+ await button('Assess selected revision').click()
+ const downloading=page.waitForEvent('download')
+ await button('Download traceability').click()
+ const trace=JSON.parse((await import('node:fs')).readFileSync(await (await downloading).path()))
+ assert(trace.openProblems.includes(id));assert.equal(trace.physical,'BLOCKED')
+ assert(trace.requirements.find(r=>r.id==='SR-07').controls.some(c=>c.id==='H01'))
+ console.log('PASS browser problem to independent closure, reopening and trace download')
 }

@@ -6,7 +6,8 @@ import type { Express, Request, Response } from 'express';
 import { requireRole } from './auth';
 import {decodeBenchPacket} from '../src/hardware/benchPacket';
 import { classify } from '../src/hardware/metabolicProtocol';
-import { assessTrace, requiredEnvironments } from './validationTrace';
+import {riskControls} from '../src/hardware/riskControls';
+import { assessTrace, requiredEnvironments,mapping } from './validationTrace';
 const tests = [...Array.from({length:14},(_,i)=>'T3-'+String(i+1).padStart(2,'0')),...Array.from({length:7},(_,i)=>'T1-'+String(i+1).padStart(2,'0')),'L2',...Array.from({length:7},(_,i)=>'T4-'+String(i+1).padStart(2,'0'))];
 const root=()=>path.resolve(process.env.STREESURE_VALIDATION_DIR || '.validation-private');
 const hash=(s:string)=>crypto.createHash('sha256').update(s).digest('hex');
@@ -43,6 +44,7 @@ async function list(dir:string){
  }
  return rows;
 }
+const validText=(v:any)=>typeof v==='string'&&v.trim().length>0&&v.length<=2000;
 const steps=['Open','Investigating','Planned','Implemented','Regression','Awaiting review','Closed','Reopened'];
 async function cases(){
  const events=await list('events');
@@ -144,7 +146,9 @@ export function mountValidationEvidence(app:Express){
  app.post('/api/validation/evidence',wrap(async(req,res)=>{
   const b=req.body||{};
   if(!revisionValid(b)||!tests.includes(b.testId)||!safeToken(b.firmware)||!safeToken(b.calibration)||!(/^[a-f0-9]{40}$/.test(b.commit||''))||!['SIMULATED','NATIVE','ESP32','PHYSICAL','USABILITY'].includes(b.environment)||!['PASS','FAIL','BLOCKED'].includes(b.result)||typeof b.content!=='string'||!b.content.trim()||Buffer.byteLength(b.content)>100000||b.noPatientData!==true)return res.status(400).json({error:'Invalid evidence metadata or content'});
-  const id=crypto.randomUUID();const row={id,testId:b.testId,firmware:b.firmware,calibration:b.calibration,commit:b.commit,environment:b.environment,result:b.result,content:b.content,sha256:hash(b.content),tester:(req as any).auth.user.id,date:new Date().toISOString()};
+  const key=req.header('Idempotency-Key');
+  if(key!==undefined&&!safeToken(key))return res.status(400).json({error:'Invalid request key'});
+  const id=key?hash(JSON.stringify([(req as any).auth.user.id,key])).slice(0,36):crypto.randomUUID();const row={id,testId:b.testId,firmware:b.firmware,calibration:b.calibration,commit:b.commit,environment:b.environment,result:b.result,content:b.content,sha256:hash(b.content),tester:(req as any).auth.user.id,date:new Date().toISOString()};
   await save('evidence',id,{...row,digest:hash(JSON.stringify(row))});const {content,...meta}=row;return res.status(201).json(meta);
  }));
  app.get('/api/validation/evidence/:id',wrap(async(req,res)=>{
@@ -161,7 +165,12 @@ export function mountValidationEvidence(app:Express){
  }));
  app.post('/api/validation/problems',wrap(async(req,res)=>{
   const b=req.body||{};if(!revisionValid(b)||!tests.includes(b.testId)||typeof b.description!=='string'||!b.description.trim()||b.description.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Invalid problem'});
-  const id=crypto.randomUUID();await save('problems',id,{id,testId:b.testId,description:b.description,commit:b.commit,firmware:b.firmware,calibration:b.calibration,actor:(req as any).auth.user.id,date:new Date().toISOString()});return res.status(201).json({id});
+  const {owner,severity,hazard,requirement,expected,observed,target}=b;
+  if(![owner,expected,observed].every(validText)||!['Low','Moderate','High','Critical'].includes(severity)||
+    !riskControls.some(r=>r.id===hazard)||typeof requirement!=='string'||!Object.hasOwn(mapping,requirement)||!mapping[requirement].includes(b.testId)||
+    typeof target!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(target)||!Number.isFinite(Date.parse(target))||new Date(target).toISOString().slice(0,10)!==target)
+   return res.status(400).json({error:'Complete the problem fields with a matching requirement and date'});
+  const id=crypto.randomUUID();await save('problems',id,{id,owner,severity,hazard,requirement,expected,observed,target,testId:b.testId,description:b.description,commit:b.commit,firmware:b.firmware,calibration:b.calibration,actor:(req as any).auth.user.id,date:new Date().toISOString()});return res.status(201).json({id});
  }));
  app.post('/api/validation/transitions',wrap(async(req,res)=>{
   const b=req.body||{},actor=(req as any).auth.user.id;
@@ -169,7 +178,8 @@ export function mountValidationEvidence(app:Express){
   const next=p?.state==='Reopened'?'Investigating':steps[steps.indexOf(p?.state)+1];
   if(!p||!next||next==='Closed'||next!==b.state||b.noPatientData!==true||typeof b.note!=='string'||!b.note.trim()||b.note.length>2000)
    return res.status(400).json({error:'Invalid transition or missing note'});
-  await advance(p,next,actor,{note:b.note});
+  if(next==='Implemented'&&!validText(b.implementationEvidence))return res.status(400).json({error:'Implementation reference required'});
+  await advance(p,next,actor,{note:b.note,implementationEvidence:next==='Implemented'?b.implementationEvidence:undefined,reopeningReason:next==='Reopened'?b.note:undefined});
   return res.status(201).json({state:next});
  }));
  app.post('/api/validation/closures',wrap(async(req,res)=>{
@@ -177,7 +187,7 @@ export function mountValidationEvidence(app:Express){
   const problem=(await cases()).find(x=>x.id===b.problemId),row=(await list('evidence')).find(x=>x.id===b.evidenceId);
   const reviews=await list('reviews');
   const superseded=row&&(await list('evidence')).some(x=>x.testId===row.testId&&x.environment===row.environment&&x.commit===row.commit&&x.firmware===row.firmware&&x.calibration===row.calibration&&x.result==='FAIL'&&x.date>=row.date);
-  if(!problem||problem.state!=='Awaiting review'||!row||row.date<=problem.regressionAfter||superseded||!requiredEnvironments(problem.testId).includes(row.environment)||row.commit!==problem.commit||row.firmware!==problem.firmware||row.calibration!==problem.calibration||row.date<=problem.date||problem.actor===actor||row.tester===actor||row.testId!==problem.testId||row.result!=='PASS'||!intact(row)||!reviews.some(x=>x.evidenceId===row.id&&x.sha256===row.sha256&&x.decision==='ACCEPT')||reviews.some(x=>x.evidenceId===row.id&&x.decision==='REJECT')||typeof b.rootCause!=='string'||!b.rootCause.trim()||b.rootCause.length>2000||typeof b.fix!=='string'||!b.fix.trim()||b.fix.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Independent closure and reviewed regression evidence required'});
-  await advance(problem,'Closed',actor,{evidenceId:row.id,rootCause:b.rootCause,fix:b.fix});return res.status(201).json({state:'Closed'});
+  if(!validText(b.preventiveAction)||!validText(b.closureReason)||!problem||problem.state!=='Awaiting review'||!row||row.date<=problem.regressionAfter||superseded||!requiredEnvironments(problem.testId).includes(row.environment)||row.commit!==problem.commit||row.firmware!==problem.firmware||row.calibration!==problem.calibration||row.date<=problem.date||problem.actor===actor||row.tester===actor||row.testId!==problem.testId||row.result!=='PASS'||!intact(row)||!reviews.some(x=>x.evidenceId===row.id&&x.sha256===row.sha256&&x.decision==='ACCEPT')||reviews.some(x=>x.evidenceId===row.id&&x.decision==='REJECT')||typeof b.rootCause!=='string'||!b.rootCause.trim()||b.rootCause.length>2000||typeof b.fix!=='string'||!b.fix.trim()||b.fix.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Independent closure and reviewed regression evidence required'});
+  await advance(problem,'Closed',actor,{reviewer:actor,preventiveAction:b.preventiveAction,closureReason:b.closureReason,evidenceId:row.id,rootCause:b.rootCause,fix:b.fix});return res.status(201).json({state:'Closed'});
  }));
 }

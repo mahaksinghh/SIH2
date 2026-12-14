@@ -63,3 +63,34 @@ test('valid CRC cannot rescue invalid metadata or category',()=>{
  }
  for(const n of [0,24,26])assert.throws(()=>decodeBenchPacket(new Uint8Array(n),expected));
 });
+import {assessTrace,mapping} from '../../server/validationTrace';
+import {readFileSync} from 'node:fs';
+test('trace matrix is synchronized and all incompatible, missing, rejected or conflicting results fail closed',()=>{
+ assert.deepEqual(mapping,JSON.parse(readFileSync('engineering/evidence/traceability.json','utf8')));
+ const rev={commit:'a'.repeat(40),firmware:'v1',calibration:'v2'};
+ const row={...rev,id:'id',testId:'T3-01',environment:'NATIVE',integrity:true,sha256:'a',tester:'t',result:'PASS',date:'2026-01-01'};
+ const review={reviewer:'r',decision:'ACCEPT',sha256:'a',evidenceId:'id'};
+ const trace=(rows:any[],reviews:any[])=>assessTrace(rows,reviews,[],[],rev);
+ const entry=(rows:any[],reviews:any[])=>trace(rows,reviews).tests.find(x=>x.testId==='T3-01')!;
+ for(const fields of [{commit:'b'},{firmware:'v2'},{calibration:'v3'},{environment:'SIMULATED'},{integrity:false}])
+  assert(entry([{...row,...fields}],[review]).missing.includes('NATIVE'));
+ for(const reviews of [[],[{...review,reviewer:'t'}],[{...review,sha256:'b'}],[review,{...review,decision:'REJECT'}]])
+  assert(entry([row],reviews).missing.includes('NATIVE'));
+ const fail={...row,id:'failure',result:'FAIL',date:'2026-01-02'};
+ assert(entry([row,fail],[review]).unresolvedFailure);
+ assert(!entry([{...row,date:'2026-01-03'},fail],[review]).unresolvedFailure);
+ assert.equal(trace([row],[review]).physical,'BLOCKED');
+ assert.equal(trace([row],[review]).software,'BLOCKED');
+});
+test('disconnect during connection and service discovery cancels pending read',async()=>{
+ for(const stage of ['connect','service']){
+  const adapter=new BenchBluetooth();
+  let drop=()=>{};
+  const device={addEventListener(_:string,fn:()=>void){drop=fn},gatt:{disconnect(){},async connect(){
+   if(stage==='connect')drop();
+   return {async getPrimaryService(){drop();throw Error('disconnected')}};
+  }}};
+  await assert.rejects(adapter.read(async()=>device,'s','c',expected));
+  assert.equal(adapter.result,null);
+ }
+});

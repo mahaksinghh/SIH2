@@ -1,4 +1,5 @@
-import {measurements,mockReader,calibration} from './flows.mjs'
+import {security} from './security.mjs'
+import {lifecycle,measurements,mockReader,calibration} from './flows.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdtempSync,symlinkSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
@@ -12,10 +13,10 @@ mkdirSync(dir,{recursive:true})
 process.chdir(temp)
 symlinkSync(root+'/dist','dist')
 symlinkSync(root+'/engineering','engineering')
-Object.assign(process.env,{RATE_LIMIT_MAX:'1000',NODE_ENV:'production',PORT:'31879',HOST:'127.0.0.1',SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',STREESURE_VALIDATION_DIR:temp+'/vault',STREESURE_VALIDATION_ENABLED:'true'})
+Object.assign(process.env,{RATE_LIMIT_MAX:'1000',NODE_ENV:'production',PORT:'31883',HOST:'127.0.0.1',SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',STREESURE_VALIDATION_DIR:temp+'/vault',STREESURE_VALIDATION_ENABLED:'true'})
 const {database}=await import('../../server/database.ts')
 const {createSession}=await import('../../server/auth.ts')
-const base='http://127.0.0.1:31879', cookies={}
+const base='http://127.0.0.1:31883', cookies={}
 let child,browser
 async function stop(){
  if(child&&child.exitCode===null&&!child.signalCode){const done=once(child,'exit');child.kill();await done}
@@ -50,8 +51,8 @@ try{
  await api('evidence',400,'a',{...sample,content:'x'.repeat(100001)})
  await api('simulate',400,'a',{analyte:'glucose',value:99})
  assert.equal((await api('simulate',200,'a',{analyte:'glucose',value:99,hours:8})).category,'Normal')
- const problemId=(await api('problems',201,'a',{...sample,description:'fixture'})).id
- const move=(state,status=201)=>api('transitions',status,'a',{problemId,state,note:'fixture',noPatientData:true})
+ const problemId=(await api('problems',201,'a',{...sample,description:'fixture',owner:'owner',severity:'High',requirement:'SR-07',hazard:'H01',target:'2027-01-01',expected:'safe',observed:'fixture'})).id
+ const move=(state,status=201)=>api('transitions',status,'a',{problemId,state,implementationEvidence:'commit fixture',note:'fixture',noPatientData:true})
  await move('Closed',400)
  for(const state of ['Investigating','Planned','Implemented','Regression'])await move(state)
  async function reviewed(fields){
@@ -59,7 +60,7 @@ try{
  const review={evidenceId:id,decision:'ACCEPT'}
  await api('reviews',400,'a',review)
  await api('reviews',201,'b',review)
- return {problemId,evidenceId:id,rootCause:'fixture cause',fix:'fixture fix',noPatientData:true}
+ return {problemId,evidenceId:id,rootCause:'fixture cause',preventiveAction:'test',closureReason:'verified fixture',fix:'fixture fix',noPatientData:true}
  }
  await move('Awaiting review')
  for(const fields of [{environment:'SIMULATED'},{firmware:'other'}]) await api('closures',400,'b',await reviewed(fields))
@@ -75,6 +76,7 @@ try{
  assert.deepEqual(t.tests.find(x=>x.testId==='T3-01').missing,['ESP32'])
  await move('Reopened')
  assert.deepEqual((await trace()).openProblems,[problemId])
+ await security(api,base,cookies,sample,database,stop,start)
  const path='vault/evidence/'+closure.evidenceId+'.json'
  const row=JSON.parse(readFileSync(path))
  writeFileSync(path,JSON.stringify({...row,record:{...row.record,result:'FAIL'}}))
@@ -114,6 +116,7 @@ try{
  await mockReader(page)
  await page.screenshot({path:dir+'/history.png'})
  await calibration(page,api,dir)
+ await lifecycle(page,api,cookies,base,dir)
  await context.tracing.stop({path:dir+'/chromium.zip'})
  await browser.close()
  browser=await firefox.launch()
