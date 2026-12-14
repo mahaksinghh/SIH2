@@ -1,11 +1,12 @@
 """Provisional linear bench fit, never a clinical accuracy claim."""
 import csv,math,statistics as s,json,argparse,collections,hashlib,pathlib
 def run(path,split_path,output):
- rows=list(csv.DictReader(open(path,newline=""))); split=list(csv.DictReader(open(split_path,newline="")))
+ with open(path,newline="") as f: rows=list(csv.DictReader(f))
+ with open(split_path,newline="") as f: split=list(csv.DictReader(f))
  assignment={}
  for r in split:
   key=(r["analyte"],r["level_id"])
-  if key in assignment or r["set"] not in ("fit","validate"):raise ValueError("Invalid or duplicate split")
+  if not key[1].strip() or key[0] not in ("glucose","cholesterol","triglycerides") or key in assignment or r["set"] not in ("fit","validate"):raise ValueError("Invalid or duplicate split")
   assignment[key]=r["set"]
  groups=collections.defaultdict(list)
  for r in rows:
@@ -24,6 +25,7 @@ def run(path,split_path,output):
   lots=sorted({r[0] for r in g})
   if len(lots)!=2:raise ValueError("Exactly two strip lots required")
   fit=[r for r in g if r[2]=="fit" and r[0]==lots[0]]
+  if {r[1] for r in fit}!={k[1] for k,v in assignment.items() if k[0]==a and v=="fit"}:raise ValueError("Missing fitting levels")
   validation=[r for r in g if r[2]=="validate"]
   if len({r[1] for r in fit})<2 or len({r[4] for r in fit})<2 or len({r[3] for r in fit})<2:raise ValueError("Insufficient distinct fitting levels")
   if {r[4] for r in fit}&{r[4] for r in validation}:raise ValueError("Concentration leakage")

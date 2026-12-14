@@ -21,6 +21,10 @@ class AnalysisTests(unittest.TestCase):
    for a in r:
     self.assertAlmostEqual(r[a]["slope"],2)
     for level in r[a]["levels"]:self.assertAlmostEqual(level["bias_pct"],0);self.assertAlmostEqual(level["cv_pct"],0)
+   original=split.read_text()
+   split.write_text(original+"glucose,extra,fit\n")
+   with self.assertRaises(ValueError):run(readings,split,p/"missing.json")
+   split.write_text(original)
    text=readings.read_text().replace(",150,75.0",",100,50.0");readings.write_text(text)
    with self.assertRaises(ValueError):run(readings,split,p/"bad.json")
  def test_repeatability(self):

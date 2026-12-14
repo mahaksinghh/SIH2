@@ -1,7 +1,8 @@
 import csv,statistics as s,collections,math,argparse,json,datetime
 def analyze(path):
  groups=collections.defaultdict(list)
- for r in csv.DictReader(open(path,newline="")):
+ with open(path,newline="") as f: rows=list(csv.DictReader(f))
+ for r in rows:
   d=datetime.date.fromisoformat(r["day"]);v=[float(r[k]) for k in ("r","g","b")]
   if not r["card_id"] or not all(math.isfinite(x) and x>=0 for x in v):raise ValueError("Invalid sample")
   groups[r["card_id"],d].append(v)
