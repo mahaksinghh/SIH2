@@ -17,7 +17,7 @@ export function MeasurementHistory(){
   const r=await fetch(endpoint,{signal:AbortSignal.timeout(15000),method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({commit,source,packet,expected:{device,firmware,calibration,fastingMinutes}})});
   if(!r.ok)throw Error((await r.json()).error);
-  await refresh();
+  await r.json();await refresh();
  }
  async function simulate(){
   setError('');

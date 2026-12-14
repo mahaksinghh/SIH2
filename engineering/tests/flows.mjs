@@ -57,9 +57,15 @@ export async function mockReader(page){
  await page.route('**/api/validation/measurements',route=>route.abort(),{times:1})
  await page.getByText('Save synthetic control').click()
  await page.getByText(/Failed to fetch/).waitFor()
+ await page.route('**/api/validation/measurements',async route=>{
+  await new Promise(resolve=>setTimeout(resolve,15500))
+  await route.abort().catch(()=>{})
+ },{times:1})
+ await page.getByText('Save synthetic control').click()
+ await page.getByText(/TimeoutError|signal timed out/i).waitFor({timeout:22000})
  await page.getByText('Save synthetic control').click()
  await page.getByText('Inspect measurements (22)').waitFor()
- console.log('PASS network interruption and successful recovery')
+ console.log('PASS network interruption, API timeout and successful recovery')
  assert.equal(await page.getByText(/glucose: 99 mg/).count(),0)
  console.log('PASS T4-02/03/06 mock GATT disconnect, recovery, history and nine faults')
 }
