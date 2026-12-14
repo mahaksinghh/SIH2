@@ -1,0 +1,24 @@
+Parameter,Value,Source and revision,Reviewer,Status
+ESP32 board model,,,,BLOCKED
+Sensor manufacturer and model,,,,BLOCKED
+Sensor pinout,,,,BLOCKED
+LED specifications,,,,BLOCKED
+Optical geometry,,,,BLOCKED
+Strip insertion detection,,,,BLOCKED
+Strip identification,,,,BLOCKED
+Power circuit,,,,BLOCKED
+Approved low-voltage threshold,,,,BLOCKED
+Strip manufacturer,,,,BLOCKED
+Strip product identifier,,,,BLOCKED
+Strip lot,,,,BLOCKED
+Measuring ranges,,,,BLOCKED
+Reaction windows,,,,BLOCKED
+Whole-blood or plasma-equivalent specification,,,,BLOCKED
+Calibration curve,,,,BLOCKED
+Calibration version,,,,BLOCKED
+Approved rounding rule,,,,BLOCKED
+Display units,,,,BLOCKED
+Sample and replicate counts,,,,BLOCKED
+BLE service UUID,,,,BLOCKED
+BLE characteristic UUID,,,,BLOCKED
+Protocol version,,,,BLOCKED

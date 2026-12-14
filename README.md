@@ -210,3 +210,5 @@ StreeSure now includes a provider-neutral database layer that can use Supabase P
 ## Phase 13 — Model evaluation & clinical safety
 
 See `PHASE-13-MODEL-EVALUATION.md`. The application now validates required screening inputs before using the ML signal and exposes `POST /api/screening/safety`.
+
+See [engineering handover](engineering/docs/HANDOVER.md) for verification scope, commands and unresolved release requirements.
