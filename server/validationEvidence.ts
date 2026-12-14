@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { requireRole } from './auth';
+import {decodeBenchPacket} from '../src/hardware/benchPacket';
 import { classify } from '../src/hardware/metabolicProtocol';
 import { assessTrace, requiredEnvironments } from './validationTrace';
 const tests = [...Array.from({length:14},(_,i)=>'T3-'+String(i+1).padStart(2,'0')),...Array.from({length:7},(_,i)=>'T1-'+String(i+1).padStart(2,'0')),'L2',...Array.from({length:7},(_,i)=>'T4-'+String(i+1).padStart(2,'0'))];
@@ -42,6 +43,27 @@ export function mountValidationEvidence(app:Express){
   if(req.method!=='GET'&&!req.is('application/json'))return res.status(415).json({error:'JSON required'});
   next();
  });
+ app.get('/api/validation/measurements',wrap(async(_req,res)=>{
+  const rows=await list('measurements');
+  return res.json(rows.sort((a,b)=>b.timestamp-a.timestamp));
+ }));
+ app.post('/api/validation/measurements',wrap(async(req,res)=>{
+  const {packet,expected,commit,source}=req.body||{};
+  if(!Array.isArray(packet)||packet.length!==25||packet.some(x=>!Number.isInteger(x)||x<0||x>255)||
+     !expected||typeof commit!=='string'||!/^[a-f0-9]{40}$/.test(commit)||!['SIMULATED','UNVERIFIED_BENCH'].includes(source))
+   return res.status(400).json({error:'Complete frame, session, commit and source required'});
+  let frame;
+  try{frame=decodeBenchPacket(Uint8Array.from(packet),expected)}
+  catch{return res.status(400).json({error:'Invalid packet or session'})}
+  const {device,timestamp}=frame;
+  const id=hash(String(device)+'/'+timestamp).slice(0,36);
+  if((await list('measurements')).some(r=>r.device===device&&r.timestamp>=timestamp))
+   return res.status(409).json({error:'Stale or duplicate packet'});
+  const record={...frame,id,commit,source,unit:'mg/dL',sha256:crypto.createHash('sha256').update(Buffer.from(packet)).digest('hex'),
+   operator:(req as any).auth.user.id,received:new Date().toISOString()};
+  await save('measurements',id,record);
+  return res.status(201).json(record);
+ }));
  app.post('/api/validation/simulate', (req,res)=>{
   const {analyte,value,hours,range}=req.body||{};
   try {res.json({environment:'SIMULATED',...classify(analyte,value,hours,range)});}

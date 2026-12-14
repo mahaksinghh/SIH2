@@ -23,7 +23,8 @@ export function decodeBenchPacket(bytes:Uint8Array,expected:{device:number;firmw
   if(c!==code(a,v,fastingMinutes/60))throw Error('Category mismatch');
   return {analyte:a,...classify(a,v,fastingMinutes/60)};
  });
- return {device,firmware,calibration,timestamp,fastingMinutes,results};
+ return {device,firmware,calibration,timestamp,fastingMinutes,results,
+  packet:Array.from(bytes),crc16:d.getUint16(23,true),protocol:'bench25-le-ccitt-false'};
 }
 export class BenchTransfer {
  private generation=0;

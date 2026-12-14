@@ -1,3 +1,4 @@
+import {measurements,mockReader} from './flows.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdtempSync,symlinkSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
@@ -7,7 +8,7 @@ import {chromium} from '@playwright/test'
 const root=process.cwd(),temp=mkdtempSync(tmpdir()+'/streesure-')
 process.chdir(temp)
 symlinkSync(root+'/dist','dist')
-Object.assign(process.env,{NODE_ENV:'production',PORT:'31879',HOST:'127.0.0.1',SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',STREESURE_VALIDATION_DIR:temp+'/vault',STREESURE_VALIDATION_ENABLED:'true'})
+Object.assign(process.env,{RATE_LIMIT_MAX:'1000',NODE_ENV:'production',PORT:'31879',HOST:'127.0.0.1',SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',STREESURE_VALIDATION_DIR:temp+'/vault',STREESURE_VALIDATION_ENABLED:'true'})
 const {database}=await import('../../server/database.ts')
 const {createSession}=await import('../../server/auth.ts')
 const base='http://127.0.0.1:31879', cookies={}
@@ -38,6 +39,7 @@ try{
  await api('status',403,'admin_demo_01')
  await api('evidence',403,'a',{}, {'sec-fetch-site':'cross-site'})
  await api('evidence',415,'a',{}, {'content-type':'text/plain'})
+ await measurements(api,stop,start)
  const revision={commit:'a'.repeat(40),firmware:'fw1',calibration:'v1'}
  const sample={...revision,noPatientData:true,testId:'T3-01',result:'PASS',environment:'NATIVE',content:'synthetic fixture'}
  await api('evidence',400,'a',{...sample,noPatientData:false})
@@ -104,6 +106,7 @@ try{
  await page.getByLabel('Calibration analysis JSON').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))})
  await page.locator('.recharts-surface').first().waitFor()
  console.log('PASS CAPA transition and synthetic calibration chart')
+ await mockReader(page)
  console.log('PASS mobile Chromium fasting, classification and revision trace')
  await stop()
  process.env.NODE_ENV='development'
