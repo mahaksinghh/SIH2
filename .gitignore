@@ -10,3 +10,5 @@ coverage/
 .validation-private/
 engineering/firmware/.pio/
 __pycache__/
+
+server/data/

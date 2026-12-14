@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+npm run check:phase16
+npm run check:phase17
+npm run audit:medical-copy
+npm run check:knowledge
 python3 -m compileall -q engineering/tools
 bash engineering/tools/native_verify.sh
 python3 -m unittest discover -s engineering/tests -v

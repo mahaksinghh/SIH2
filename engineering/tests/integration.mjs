@@ -94,7 +94,7 @@ try{
  await page.getByLabel('Calibration',{exact:true}).fill('v1')
  await page.getByText('Assess selected revision').click()
  await page.getByText(/SR-13: Evidence incomplete/).waitFor()
- await page.getByLabel(/No patient or personal data/).check()
+ await page.getByLabel(/No patient or personal data in problem records/).check()
  await page.getByLabel('Action or evidence reference').fill('synthetic investigation')
  await page.getByText('Move to Investigating').click()
  await page.getByText('Move to Planned').waitFor()
@@ -105,6 +105,15 @@ try{
  await page.locator('.recharts-surface').first().waitFor()
  console.log('PASS CAPA transition and synthetic calibration chart')
  console.log('PASS mobile Chromium fasting, classification and revision trace')
+ await stop()
+ process.env.NODE_ENV='development'
+ process.env.STREESURE_DEMO_MODE='true'
+ process.env.STREESURE_BASE_URL=base
+ await start()
+ for(const file of ['smoke-test','e2e-validation']){
+  const proc=spawn(process.execPath,[root+'/scripts/'+file+'.mjs'],{stdio:'inherit'})
+  assert.equal((await once(proc,'exit'))[0],0,file)
+ }
 }finally{
  await browser?.close();await stop();process.chdir(root);rmSync(temp,{recursive:true,force:true})
 }

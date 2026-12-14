@@ -9,7 +9,13 @@
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "check:knowledge": "node scripts/check-clinical-knowledge.mjs",
+    "check:phase16": "node scripts/check-phase16.mjs",
+    "check:phase17": "node scripts/check-phase17.mjs",
+    "audit:medical-copy": "node scripts/audit-medical-copy.mjs",
+    "validate:e2e": "node scripts/e2e-validation.mjs",
+    "verify": "bash engineering/tools/run_regression.sh"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
