@@ -1,0 +1,2 @@
+# Software-only verification
+Run bash engineering/tools/native_verify.sh, python3 -m unittest discover -s engineering/tests -p 'test_*.py', and bash engineering/tools/run_regression.sh. Synthetic fixtures verify code paths only, never reader accuracy. The native GCC suite supplements, not replaces, Unity. Record exact commit, tool versions, output, and independent review. The current clinical release remains blocked.
