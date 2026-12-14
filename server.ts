@@ -1,4 +1,5 @@
 import express from 'express';
+import { mountValidationEvidence } from './server/validationEvidence';
 import crypto from 'crypto';
 import path from 'path';
 import dotenv from 'dotenv';
@@ -23,6 +24,7 @@ app.use(requestId);
 app.use(securityHeaders);
 app.use(express.json({ limit: '256kb' }));
 app.use('/api', apiRateLimit);
+mountValidationEvidence(app);
 
 
 // -----------------------------------------------------------------------------

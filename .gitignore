@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+.validation-private/
+engineering/firmware/.pio/
+__pycache__/
