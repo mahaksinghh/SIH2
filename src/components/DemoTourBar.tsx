@@ -47,7 +47,7 @@ export const DemoTourBar: React.FC<DemoTourBarProps> = ({
         </div>
 
         {/* Center: Role Switchers */}
-        <div className="flex items-center gap-1 bg-[#180e24] p-1 rounded-full border border-rose-500/30">
+        <div className="flex flex-wrap max-w-full items-center gap-1 bg-[#180e24] p-1 rounded-full border border-rose-500/30">
           <button
             type="button"
             id="demo-switch-user"

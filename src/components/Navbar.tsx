@@ -108,7 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Main Navbar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-14 sm:h-16">
+        <div className="flex flex-wrap gap-y-2 py-2 items-center justify-between min-h-14 sm:min-h-16">
           {/* Left: Brand Logo & Side Menu Quick Bar */}
           <div className="flex items-center gap-3 sm:gap-4">
             {/* Side Bar Menu Button */}
@@ -192,7 +192,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           {/* Right Action Cluster */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {/* Voice Saathi Quick Trigger Button */}
             <button
               type="button"

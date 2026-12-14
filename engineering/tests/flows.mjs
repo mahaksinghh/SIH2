@@ -34,6 +34,7 @@ export async function mockReader(page){
   assert.equal(await page.getByText('Read engineering packet').count(),0)
  }
  await page.getByLabel('Synthetic reader fault').selectOption('')
+ await page.getByLabel('Mock GATT source').check()
  await page.evaluate(packet=>{
   let drop,first=true
   const device={addEventListener(_,f){drop=f},gatt:{disconnect(){},async connect(){return {
@@ -53,6 +54,12 @@ export async function mockReader(page){
  await page.getByText(/device 42 · 1700000030/).click()
  await page.getByText(/"crc16"/).first().waitFor()
  await page.getByText('Disconnect / clear').click()
+ await page.route('**/api/validation/measurements',route=>route.abort(),{times:1})
+ await page.getByText('Save synthetic control').click()
+ await page.getByText(/Failed to fetch/).waitFor()
+ await page.getByText('Save synthetic control').click()
+ await page.getByText('Inspect measurements (22)').waitFor()
+ console.log('PASS network interruption and successful recovery')
  assert.equal(await page.getByText(/glucose: 99 mg/).count(),0)
  console.log('PASS T4-02/03/06 mock GATT disconnect, recovery, history and nine faults')
 }
@@ -163,4 +170,22 @@ export async function lifecycle(page,api,cookies,base,dir){
  assert(trace.openProblems.includes(id));assert.equal(trace.physical,'BLOCKED')
  assert(trace.requirements.find(r=>r.id==='SR-07').controls.some(c=>c.id==='H01'))
  console.log('PASS browser problem to independent closure, reopening and trace download')
+}
+export async function wording(page,dir){
+ const form=page.locator('form').filter({hasText:'Synthetic boundary simulator'})
+ const cases=[['glucose',8,[99,100,126]],['glucose',7,[199,200]],['cholesterol',0,[199,200,240]],['triglycerides',9,[149,150,200,500]],['triglycerides',8,[300]]]
+ for(const [a,h,values] of cases)for(const n of values){
+  await form.locator('select').selectOption(a)
+  await form.getByLabel(/Synthetic concentration/).fill(String(n))
+  await form.getByLabel(/Hours since/).fill(String(h))
+  await form.getByText('Run simulation').click()
+  const status=form.getByRole('status')
+  const text=await status.innerText()
+  assert.match(text,/SIMULATED: .*mg\/dL/)
+  assert.match(text,/Screening aid only.*laboratory test and a doctor/)
+  assert.doesNotMatch(text,/diagnosis|PCOS|%/i)
+  if(!/Normal|Desirable/.test(text))assert.match(text,/consult a doctor/)
+  await status.screenshot({path:dir+'/'+a+'-'+h+'-'+n+'.png'})
+ }
+ console.log('PASS T4-05 thirteen simulated result screenshots and consultation language')
 }

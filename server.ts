@@ -24,6 +24,13 @@ app.set('json replacer',(key:string,value:unknown)=>key==='passwordHash'||key===
 app.use(requestId);
 app.use(securityHeaders);
 app.use(express.json({ limit: '256kb' }));
+app.use((err:any,_req:express.Request,res:express.Response,next:express.NextFunction)=>{
+  if(err?.type==='entity.too.large'||err?.type==='entity.parse.failed'){
+    res.status(err.status).json({error:'Invalid JSON or request size'});
+    return;
+  }
+  next(err);
+});
 app.use('/api', apiRateLimit);
 mountValidationEvidence(app);
 

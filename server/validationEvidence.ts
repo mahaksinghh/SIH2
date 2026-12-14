@@ -67,7 +67,7 @@ export function mountValidationEvidence(app:Express){
   if((req as any).auth.user.id==='admin_demo_01')return res.status(403).json({error:'Demo account prohibited'});
   if(process.env.STREESURE_VALIDATION_ENABLED!=='true')return res.status(503).json({error:'Engineering evidence service disabled'});
   if(req.method!=='GET'&&req.headers['sec-fetch-site']==='cross-site')return res.status(403).json({error:'Cross-site write rejected'});
-  if(req.method!=='GET'&&!req.is('application/json'))return res.status(415).json({error:'JSON required'});
+  if(req.method==='POST'&&!req.is('application/json'))return res.status(415).json({error:'JSON required'});
   if(!['GET','POST'].includes(req.method))return res.status(405).json({error:'Append only'});
   if(req.method==='POST'&&req.headers.origin){
    try{if(new URL(req.headers.origin).host!==req.headers.host)throw Error()}
@@ -161,7 +161,7 @@ export function mountValidationEvidence(app:Express){
  app.post('/api/validation/reviews',wrap(async(req,res)=>{
   const b=req.body||{},row=(await list('evidence')).find(x=>x.id===b.evidenceId),reviewer=(req as any).auth.user.id;
   if(!row||row.tester===reviewer||!intact(row)||!['ACCEPT','REJECT'].includes(b.decision))return res.status(400).json({error:'Independent reviewer and intact evidence required'});
-  const id=crypto.randomUUID();await save('reviews',id,{id,evidenceId:row.id,sha256:row.sha256,reviewer,decision:b.decision,date:new Date().toISOString()});return res.status(201).json({id});
+  const id=hash(JSON.stringify([row.id,reviewer,b.decision])).slice(0,36);await save('reviews',id,{id,evidenceId:row.id,sha256:row.sha256,reviewer,decision:b.decision,date:new Date().toISOString()});return res.status(201).json({id});
  }));
  app.post('/api/validation/problems',wrap(async(req,res)=>{
   const b=req.body||{};if(!revisionValid(b)||!tests.includes(b.testId)||typeof b.description!=='string'||!b.description.trim()||b.description.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Invalid problem'});

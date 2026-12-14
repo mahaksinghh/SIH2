@@ -1,5 +1,5 @@
 import {security} from './security.mjs'
-import {lifecycle,measurements,mockReader,calibration} from './flows.mjs'
+import {wording,lifecycle,measurements,mockReader,calibration} from './flows.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdtempSync,symlinkSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
@@ -15,7 +15,7 @@ symlinkSync(root+'/dist','dist')
 symlinkSync(root+'/engineering','engineering')
 Object.assign(process.env,{RATE_LIMIT_MAX:'1000',NODE_ENV:'production',PORT:'31883',HOST:'127.0.0.1',SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',STREESURE_VALIDATION_DIR:temp+'/vault',STREESURE_VALIDATION_ENABLED:'true'})
 const {database}=await import('../../server/database.ts')
-const {createSession}=await import('../../server/auth.ts')
+const {createSession,hashPassword}=await import('../../server/auth.ts')
 const base='http://127.0.0.1:31883', cookies={}
 let child,browser
 async function stop(){
@@ -36,6 +36,7 @@ try{
  await database.upsertUser({id,role:id==='u'?'USER':'ADMIN',email:id+'@example.invalid',phone:id,fullName:id,createdAt:new Date().toISOString(),preferredLanguage:'en'})
  cookies[id]=(await createSession(id)).token
  }
+ await database.setUserPasswordHash('a',hashPassword('synthetic test password'))
  await start()
  await api('status',401,'none')
  const profile=await fetch(base+'/api/users',{method:'POST',headers:{cookie:'streesure_session='+cookies.u,'content-type':'application/json'},body:JSON.stringify({id:'u',fullName:'User',role:'ADMIN'})})
@@ -85,7 +86,12 @@ try{
  console.log('PASS restart, trace and metadata tampering')
  browser=await chromium.launch()
  const context=await browser.newContext({viewport:{width:390,height:844}})
- await context.addCookies([{url:base,name:'streesure_session',value:cookies.a}])
+ const login=await context.request.post(base+'/api/auth/login',{data:{identifier:'a@example.invalid',password:'synthetic test password'}})
+ assert.equal(login.status(),200)
+ assert(!JSON.stringify(await login.json()).includes('passwordHash'))
+ cookies.a=(await context.cookies()).find(x=>x.name==='streesure_session').value
+ assert.equal((await context.request.get(base+'/api/auth/session')).status(),200)
+ console.log('PASS production browser context authentication and cookie session')
  await context.tracing.start({screenshots:true,snapshots:true})
  const page=await context.newPage()
  page.setDefaultTimeout(12000)
@@ -113,8 +119,11 @@ try{
  await page.getByLabel('Calibration analysis JSON').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))})
  await page.locator('.recharts-surface').first().waitFor()
  console.log('PASS CAPA transition and synthetic calibration chart')
+ await wording(page,dir)
  await mockReader(page)
  await page.screenshot({path:dir+'/history.png'})
+ if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))console.log(await page.evaluate(()=>Array.from(document.querySelectorAll("*")).filter(el=>el.getBoundingClientRect().right>innerWidth+1).slice(0,10).map(el=>el.tagName+" "+el.className)))
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth))
  await calibration(page,api,dir)
  await lifecycle(page,api,cookies,base,dir)
  await context.tracing.stop({path:dir+'/chromium.zip'})

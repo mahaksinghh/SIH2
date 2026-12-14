@@ -4,16 +4,17 @@ import {crc16} from '../hardware/benchPacket';
 export const faults=['No strip detected','Incorrect strip','Dark optical signal','LED output too low','Sensor saturated','Low supply voltage','Outside reaction window','Invalid configuration or calibration','Transmission failed'];
 const endpoint='/api/validation/measurements';
 export function MeasurementHistory(){
+ const [mock,setMock]=useState(false);
  const [rows,setRows]=useState<any[]>([]),[commit,setCommit]=useState(''),[error,setError]=useState(''),[fault,setFault]=useState('');
  async function refresh(){
-  const r=await fetch(endpoint);
+  const r=await fetch(endpoint,{signal:AbortSignal.timeout(15000)});
   if(!r.ok){setRows([]);setError('History requires an enabled administrator session');return}
   setRows(await r.json());setError('');
  }
  useEffect(()=>{void refresh().catch(()=>setError('History unavailable'))},[]);
- async function save(frame:any,source='UNVERIFIED_BENCH'){
+ async function save(frame:any,source=mock?'SIMULATED':'UNVERIFIED_BENCH'){
   const {device,firmware,calibration,fastingMinutes,packet}=frame;
-  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+  const r=await fetch(endpoint,{signal:AbortSignal.timeout(15000),method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({commit,source,packet,expected:{device,firmware,calibration,fastingMinutes}})});
   if(!r.ok)throw Error((await r.json()).error);
   await refresh();
@@ -36,7 +37,8 @@ export function MeasurementHistory(){
  <option value="">None</option>{faults.map((f,i)=><option key={f} value={i+1}>{f}</option>)}</select></label>
  {fault?<p role="alert" data-testid="fault">SIMULATED — {faults[Number(fault)-1]}. Measurement suppressed.</p>:<>
  <button onClick={simulate}>Save synthetic control</button>
- <div key={commit}><BenchBluetoothPanel persist={save}/></div></>}
+ <label className="block"><input type="checkbox" checked={mock} onChange={e=>setMock(e.target.checked)}/> Mock GATT source</label>
+ <div key={commit+String(mock)}><BenchBluetoothPanel persist={save}/></div></>}
  {error&&<p role="alert">{error}</p>}
  <details><summary>Inspect measurements ({rows.length})</summary>{rows.map(r=><details key={r.id}>
  <summary>{r.source} · device {r.device} · {r.timestamp}</summary>
