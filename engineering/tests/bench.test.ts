@@ -11,3 +11,55 @@ test('partial and mismatched metadata rejected',()=>{assert.throws(()=>decodeBen
 test('interrupted asynchronous transfer has no partial result',async()=>{const t=new BenchTransfer();let resolve!:(p:Uint8Array)=>void;const pending=t.receive(()=>new Promise(r=>{resolve=r}),expected);t.disconnect();resolve(packet());await assert.rejects(pending);assert.equal(t.result,null);await t.receive(async()=>packet(),expected);assert.ok(t.result);await assert.rejects(t.receive(async()=>packet().subarray(0,10),expected));assert.equal(t.result,null);});
 test('20 synthetic records carry metadata',()=>{const rows=Array.from({length:20},(_,i)=>decodeBenchPacket(packet(1700000000+i),expected));const stored=JSON.parse(JSON.stringify(rows));assert.equal(stored.length,20);for(const r of stored){assert.equal(r.device,1);assert.equal(r.firmware,1);assert.equal(r.calibration,1);assert.equal(r.fastingMinutes,600);assert.ok(r.timestamp);for(const x of r.results)assert.doesNotMatch(x.category+' '+x.disclaimer,/PCOS|diagnosis|%/i);}});
 test('range result hides concentration',()=>{const p=packet(),d=new DataView(p.buffer);d.setInt8(20,-2);d.setUint16(23,crc16(p.subarray(0,23)),true);assert.equal(decodeBenchPacket(p,expected).results[0].value,null);});
+
+import {BenchBluetooth} from '../../src/hardware/benchBluetooth';
+test('GATT subviews, disconnect during read, reconnect and missing GATT',async()=>{
+ const adapter=new BenchBluetooth();
+ const frame=new Uint8Array(30);frame.set(packet(),3);
+ let drop=()=>{}, interrupt=true;
+ const select=async()=>({
+  addEventListener:(_:string,fn:()=>void)=>{drop=fn},
+  gatt:{disconnect(){},async connect(){return {
+   async getPrimaryService(){return {
+    async getCharacteristic(){return {
+     async readValue(){if(interrupt)drop();return new DataView(frame.buffer,3,25)}
+    }}
+   }}
+  }}}
+ });
+ const read=()=>adapter.read(select,'service','characteristic',expected);
+ await assert.rejects(read());assert.equal(adapter.result,null);
+ interrupt=false;
+ assert.equal((await read()).results.length,3);
+ drop();assert.equal(adapter.result,null);
+ await assert.rejects(read(),/Duplicate/);
+ await assert.rejects(adapter.read(async()=>({addEventListener(){}}),'s','c',expected));
+ assert.equal(adapter.result,null);
+});
+test('all eight transitions round half up',()=>{
+ for(const [a,h,n] of [['glucose',8,100],['glucose',8,126],['glucose',7.999,200],['cholesterol',0,200],['cholesterol',0,240],['triglycerides',9,150],['triglycerides',9,200],['triglycerides',9,500]] as const){
+ const category=(v:number)=>classify(a,v,h).category;
+ assert.notEqual(category(n-0.500001),category(n));
+ assert.equal(category(n-0.5),category(n));
+ assert.equal(category(n-0.499999),category(n));
+ }
+});
+test('pending selection timeout, replacement, permission refusal and cancellation',async()=>{
+ const adapter=new BenchBluetooth(()=>{},20);
+ const wait=()=>adapter.read(()=>new Promise(()=>{}),'s','c',expected);
+ await assert.rejects(wait(),/timeout/);
+ const first=wait(),second=wait();
+ adapter.disconnect();
+ await Promise.all([assert.rejects(first),assert.rejects(second)]);
+ await assert.rejects(adapter.read(async()=>{throw Error('denied')},'s','c',expected),/denied/);
+ assert.equal(adapter.result,null);
+});
+test('valid CRC cannot rescue invalid metadata or category',()=>{
+ for(const [offset,value] of [[0,2],[4,2],[6,2],[12,65535],[20,2]]){
+ const bytes=packet(),view=new DataView(bytes.buffer);
+ view.setUint16(offset,value,true);
+ view.setUint16(23,crc16(bytes.subarray(0,23)),true);
+ assert.throws(()=>decodeBenchPacket(bytes,expected));
+ }
+ for(const n of [0,24,26])assert.throws(()=>decodeBenchPacket(new Uint8Array(n),expected));
+});
