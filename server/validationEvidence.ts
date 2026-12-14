@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { requireRole } from './auth';
+import { assessTrace } from './validationTrace';
 const tests = [...Array.from({length:14},(_,i)=>'T3-'+String(i+1).padStart(2,'0')),...Array.from({length:7},(_,i)=>'T1-'+String(i+1).padStart(2,'0')),'L2',...Array.from({length:7},(_,i)=>'T4-'+String(i+1).padStart(2,'0'))];
 const root=()=>path.resolve(process.env.STREESURE_VALIDATION_DIR || '.validation-private');
 const hash=(s:string)=>crypto.createHash('sha256').update(s).digest('hex');
@@ -16,9 +17,16 @@ export function mountValidationEvidence(app:Express){
  app.use('/api/validation',admin,(req,res,next)=>{
   res.setHeader('Cache-Control','no-store');
   if(process.env.STREESURE_VALIDATION_ENABLED!=='true')return res.status(503).json({error:'Engineering evidence service disabled'});
+  if(req.method!=='GET'&&req.headers['sec-fetch-site']==='cross-site')return res.status(403).json({error:'Cross-site write rejected'});
   if(req.method!=='GET'&&!req.is('application/json'))return res.status(415).json({error:'JSON required'});
   next();
  });
+ app.get('/api/validation/traceability',wrap(async(req,res)=>{
+  const {commit,firmware,calibration}=req.query;
+  if(typeof commit!=='string'||!(/^[a-f0-9]{40}$/.test(commit))||typeof firmware!=='string'||typeof calibration!=='string'||!safeToken(firmware)||!safeToken(calibration))return res.status(400).json({error:'Exact revision required'});
+  const records=(await list('evidence')).map(r=>({...r,integrity:hash(r.content)===r.sha256}));
+  return res.json(assessTrace(records,await list('reviews'),await list('problems'),await list('closures'),{commit,firmware,calibration}));
+ }));
  app.get('/api/validation/status',wrap(async(_req,res)=>{
   const evidence=await list('evidence'),reviews=await list('reviews'),problems=await list('problems'),closures=await list('closures');
   return res.json({release:'BLOCKED',tests,records:evidence.map(({content,...x})=>({...x,integrity:hash(content)===x.sha256})),reviews,problems,closures});
@@ -49,7 +57,7 @@ export function mountValidationEvidence(app:Express){
   const b=req.body||{},actor=(req as any).auth.user.id;
   const problem=(await list('problems')).find(x=>x.id===b.problemId),row=(await list('evidence')).find(x=>x.id===b.evidenceId);
   const reviews=await list('reviews');
-  if(!problem||!row||problem.actor===actor||row.tester===actor||row.testId!==problem.testId||row.result!=='PASS'||hash(row.content)!==row.sha256||!reviews.some(x=>x.evidenceId===row.id&&x.sha256===row.sha256&&x.decision==='ACCEPT')||reviews.some(x=>x.evidenceId===row.id&&x.decision==='REJECT')||typeof b.rootCause!=='string'||!b.rootCause.trim()||b.rootCause.length>2000||typeof b.fix!=='string'||!b.fix.trim()||b.fix.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Independent closure and reviewed regression evidence required'});
+  if(!problem||!row||row.date<problem.date||problem.actor===actor||row.tester===actor||row.testId!==problem.testId||row.result!=='PASS'||hash(row.content)!==row.sha256||!reviews.some(x=>x.evidenceId===row.id&&x.sha256===row.sha256&&x.decision==='ACCEPT')||reviews.some(x=>x.evidenceId===row.id&&x.decision==='REJECT')||typeof b.rootCause!=='string'||!b.rootCause.trim()||b.rootCause.length>2000||typeof b.fix!=='string'||!b.fix.trim()||b.fix.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Independent closure and reviewed regression evidence required'});
   const id=crypto.randomUUID();await save('closures',id,{id,problemId:problem.id,evidenceId:row.id,actor,rootCause:b.rootCause,fix:b.fix,date:new Date().toISOString()});return res.status(201).json({id});
  }));
 }
