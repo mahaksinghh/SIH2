@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import path from 'path';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
-import { createServer as createViteServer } from 'vite';
+
 import { database } from './server/database';
 import { apiRateLimit, requestId, securityHeaders } from './server/security';
 import { clearSessionCookie, createSession, hashPassword, requireAuth, requireRole, requireUserAccess, resolveSession, sessionCookie, destroySession, verifyPassword } from './server/auth';
@@ -32,6 +32,20 @@ app.use((err:any,_req:express.Request,res:express.Response,next:express.NextFunc
   next(err);
 });
 app.use('/api', apiRateLimit);
+// A serverless instance cannot provide persistent file-backed sessions or evidence.
+if (process.env.VERCEL === '1') {
+  app.use('/api', (req, res, next) => {
+    if (req.path === '/health' || req.path === '/system/status') return next();
+    if (req.path.startsWith('/validation')) {
+      return res.status(503).json({error: 'Private engineering storage requires the persistent server deployment'});
+    }
+    if (databaseProvider === 'local-development') {
+      if (req.path === '/auth/session') return res.status(401).json({authenticated:false});
+      return res.status(503).json({error:'Persistent database unavailable'});
+    }
+    next();
+  });
+}
 mountValidationEvidence(app);
 
 
@@ -1737,6 +1751,7 @@ app.get('/api/health', (req, res) => {
 // Mount Vite middleware for development / Static files for production
 async function setupViteOrStatic() {
   if (process.env.NODE_ENV !== 'production') {
+    const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1755,4 +1770,5 @@ async function setupViteOrStatic() {
   });
 }
 
-setupViteOrStatic();
+export default app;
+if (process.env.VERCEL !== '1') void setupViteOrStatic();

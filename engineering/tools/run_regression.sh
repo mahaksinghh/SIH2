@@ -12,6 +12,7 @@ python3 -m unittest discover -s engineering/tests -v
 npx --no-install tsx --test engineering/tests/bench.test.ts
 npm run lint
 npm run build
+node engineering/tests/vercel.mjs
 node --import tsx engineering/tests/integration.mjs
 cd engineering/firmware
 pio test -e native

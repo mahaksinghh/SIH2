@@ -212,3 +212,7 @@ StreeSure now includes a provider-neutral database layer that can use Supabase P
 See `PHASE-13-MODEL-EVALUATION.md`. The application now validates required screening inputs before using the ML signal and exposes `POST /api/screening/safety`.
 
 See [engineering handover](engineering/docs/HANDOVER.md) for verification scope, commands and unresolved release requirements.
+
+### Vercel deployment
+
+Vercel builds with npm ci and npm run build. Only dist/client is public. The Engineering Validation Centre is available at /validation. The Express function serves /api/health and /api/system/status. Account-dependent endpoints require the existing Supabase configuration. Without it, persistent requests are rejected. Private engineering records and Python analysis require the persistent server described in engineering/docs/HANDOVER.md. Keep validation data and secrets outside the public build.

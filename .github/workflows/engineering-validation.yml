@@ -30,6 +30,7 @@ jobs:
       - run: bash engineering/tools/parity.sh
       - run: npm run lint
       - run: npm run build
+      - run: node engineering/tests/vercel.mjs
       - run: npx playwright install --with-deps chromium firefox
       - run: node --import tsx engineering/tests/integration.mjs | tee integration.log
         shell: bash
