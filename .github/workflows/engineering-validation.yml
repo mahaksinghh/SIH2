@@ -1,0 +1,41 @@
+name: Engineering validation
+on:
+  push:
+    branches: [main, 'validation/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bash engineering/tools/native_verify.sh
+      - run: python -m unittest discover -s engineering/tests -p 'test_*.py' -v
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx --no-install tsx --test engineering/tests/bench.test.ts
+      - run: npm run lint
+      - run: npm run build
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install platformio==6.1.18
+      - run: pio test -e native
+        working-directory: engineering/firmware
+      - run: pio run -e esp32dev
+        working-directory: engineering/firmware
