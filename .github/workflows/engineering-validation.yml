@@ -27,6 +27,7 @@ jobs:
       - run: npx --no-install tsx --test engineering/tests/bench.test.ts
       - run: npm run check:phase16 && npm run check:phase17 && npm run audit:medical-copy && npm run check:knowledge
       - run: npm audit --omit=dev --audit-level=high
+      - run: bash engineering/tools/parity.sh
       - run: npm run lint
       - run: npm run build
       - run: npx playwright install --with-deps chromium firefox
@@ -36,7 +37,10 @@ jobs:
         if: always()
         with:
           name: synthetic-integration
-          path: integration.log
+          path: |
+            integration.log
+            verification-artifacts/*.png
+            verification-artifacts/chromium.zip
   firmware:
     runs-on: ubuntu-latest
     steps:

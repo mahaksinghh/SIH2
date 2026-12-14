@@ -13,6 +13,7 @@ function Plots({report}:{report:any}){
  const lots=Array.from(new Set<string>(points.map((p:any)=>p.lot)));
  const grouped=Array.from(new Set<string>(x.levels.map((p:any)=>p.level))).map(level=>({level,...Object.fromEntries(x.levels.filter((p:any)=>p.level===level).map((p:any)=>['Lot '+p.lot,p.bias_pct]))}));
  return <div data-testid="analysis-plots"><label>Plot analyte <select value={key} onChange={e=>set(e.target.value)}>{Object.keys(report.results).map(a=><option key={a}>{a}</option>)}</select></label>
+ <details><summary>Raw and held-out point preview</summary><pre className="whitespace-pre-wrap">{JSON.stringify(x.points.slice(0,20),null,2)}</pre></details>
  <p>Provisional fit · {x.fit_lot} · {x.fit_count} fit and {x.validation_count} held out</p>
  {([['raw','reference','Raw response and fitted concentration'],['reference','predicted','Reference versus predicted'],['reference','residual','Residuals by reference']] as const).map(([a,b,title])=>
  <figure key={b}><figcaption>{title} · {a} vs {b} (concentrations in mg/dL)</figcaption>
@@ -44,6 +45,9 @@ export function AnalysisWorkspace({show}:{show:(x:any)=>void}){
  }
  return <section className="space-y-3 break-words"><h3>Versioned engineering analysis</h3>
  <p>Use de-identified CSV files. Lock the 30 day-one readings per card before collecting days two and three. The lock applies to this study version only.</p>
+ <details><summary>CSV templates and synthetic demonstration</summary>
+ <p>Use fit lot A for the synthetic example. All demonstration values are artificial.</p>
+ {['calibration_readings','calibration_split','repeatability','synthetic-readings','synthetic-split'].map(n=><a key={n} download className="block underline" href={'/engineering/'+n+'.csv'}>{n}.csv</a>)}</details>
  <form onSubmit={submit} className="grid gap-3">
  {['version','fitLot','rationale','readings','split','profile'].map((n,i)=><label key={n}>{['Study version','Fit lot','Approval rationale','Readings CSV','Split CSV','Saved profile JSON'][i]} <input name={n} required={!i} type={i>2?'file':i?'text':'number'} className="max-w-full border"/></label>)}
  {Object.entries({calibration:'Generate calibration',verify:'Verify saved profile',lock:'Approve and lock day one',repeat:'Analyze three days'}).map(([k,v])=><button className="border p-2" key={k} value={k}>{v}</button>)}</form>

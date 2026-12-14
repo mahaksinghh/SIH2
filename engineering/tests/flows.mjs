@@ -114,7 +114,7 @@ export async function calibration(page,api,dir){
 export async function lifecycle(page,api,cookies,base,dir){
  const label=name=>['Severity','Result','Problem','Regression evidence'].includes(name)?page.getByRole('combobox',{name,exact:true}):page.getByLabel(name,{exact:true})
  const button=name=>page.getByRole('button',{name,exact:true})
- const upload=(name,body)=>page.locator('input[accept=".csv,.txt,.json"]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(body)})
+ const upload=(name,body)=>page.locator('input[accept=".csv,.txt,.json,.log"]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(body)})
  const post=async(path,name)=>{
   console.log("UI submitting",path)
   const pending=page.waitForResponse(r=>r.url().endsWith('/validation/'+path)&&r.request().method()==='POST')
@@ -141,6 +141,7 @@ export async function lifecycle(page,api,cookies,base,dir){
  for(const s of ['Investigating','Planned','Implemented','Regression'])await move(s)
  await label('Result').selectOption('PASS')
  await label('No patient or personal data').check()
+ for(const key of ['Test expectation','Test observation','Run description'])await label(key).fill('synthetic '+key)
  await upload('synthetic.txt','Browser regression fixture')
  const row=await post('evidence','Save immutable evidence')
  await move('Awaiting review')

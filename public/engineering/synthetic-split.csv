@@ -1,0 +1,10 @@
+analyte,level_id,set
+glucose,50,fit
+glucose,100,fit
+glucose,150,validate
+cholesterol,50,fit
+cholesterol,100,fit
+cholesterol,150,validate
+triglycerides,50,fit
+triglycerides,100,fit
+triglycerides,150,validate

@@ -7,7 +7,7 @@ p.add_argument('--exit-code',required=True,type=int)
 a=p.parse_args()
 data=a.log.read_bytes()
 text=data.decode(errors='replace')
-markers={'reader':'PASS synthetic reader sequence','packet':'90 accepted, 10 corrupt rejected',
+markers={'authentication':'PASS production browser context','parity':'PASS synthetic C and TypeScript category parity','replay':'PASS recorded CSV replay','firefox':'PASS Firefox browser','network':'PASS network interruption','ble':'PASS T4-02/03/06','history':'PASS T4-04','copy':'PASS T4-05','security':'PASS expired/revoked','calibration':'PASS CSV rejection','capa':'PASS browser problem','reader':'PASS synthetic reader sequence','packet':'90 accepted, 10 corrupt rejected',
 'python':r'Ran \d+ tests? in [^\n]+\s+OK','typescript':r'(?:ℹ|#) fail 0','browser':'PASS mobile Chromium',
 'chart':'PASS CAPA transition','api':'PASS restart, trace and metadata tampering',
 'application':'End-to-end validation passed','unity':r'native\s+test_protocol\s+PASSED','build':'built in ','cross_compile':r'esp32dev\s+SUCCESS'}

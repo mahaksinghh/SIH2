@@ -47,7 +47,7 @@ try{
  await api('evidence',415,'a',{}, {'content-type':'text/plain'})
  await measurements(api,stop,start)
  const revision={commit:'a'.repeat(40),firmware:'fw1',calibration:'v1'}
- const sample={...revision,noPatientData:true,testId:'T3-01',result:'PASS',environment:'NATIVE',content:'synthetic fixture'}
+ const sample={filename:'synthetic.txt',expected:'expected',observed:'observed',description:'fixture',...revision,noPatientData:true,testId:'T3-01',result:'PASS',environment:'NATIVE',content:'synthetic fixture'}
  await api('evidence',400,'a',{...sample,noPatientData:false})
  await api('evidence',400,'a',{...sample,content:'x'.repeat(100001)})
  await api('simulate',400,'a',{analyte:'glucose',value:99})

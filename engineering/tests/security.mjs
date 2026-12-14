@@ -8,10 +8,15 @@ export async function security(api,base,cookies,sample,database,stop,start){
  const {createSession,destroySession}=await import('../../server/auth.ts')
  cookies.revoked=(await createSession('u')).token;await destroySession(cookies.revoked)
  await api('status',401,'revoked')
+ cookies.u=(await createSession('u')).token
  await api('evidence',403,'a',sample,{origin:'https://invalid.example'})
  await api('evidence',400,'a',{...sample,firmware:'../outside'})
  await api('evidence',400,'a',{...sample,testId:'<script>'})
  await api('evidence/..%2Foutside',400)
+ await api('evidence',400,'a',{...sample,filename:'../unsafe.txt'})
+ await api('evidence',400,'a',{...sample,filename:'bad.json'})
+ await api('closures',403,'u',{})
+ await api('reviews',400,'b',{evidenceId:'missing',decision:'ACCEPT'})
  const headers={cookie:'streesure_session='+cookies.a,'content-type':'application/json'}
  for(const [body,status] of [['{',400],[JSON.stringify({content:'a'.repeat(270000)}),413]]){
   assert.equal((await fetch(base+'/api/validation/evidence',{method:'POST',headers,body})).status,status)
@@ -21,6 +26,9 @@ export async function security(api,base,cookies,sample,database,stop,start){
  assert.equal(new Set(rows.map(r=>r.id)).size,6)
  await api('evidence',409,'a',sample,{'Idempotency-Key':'row1'})
  const id=rows[0].id
+ await api('reviews',400,'b',{evidenceId:id,decision:'UNKNOWN'})
+ await api('evidence/00000000-0000-0000-0000-000000000000',404)
+ await api('evidence',201,'a',{...sample,testId:'T3-10',corrects:id})
  for(const method of ['DELETE','PUT','PATCH'])assert.equal((await fetch(base+'/api/validation/evidence/'+id,{method,headers,body:'{}'})).status,405)
  await stop()
  cpSync('vault','recovery',{recursive:true})

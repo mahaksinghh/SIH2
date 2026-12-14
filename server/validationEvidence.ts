@@ -1,3 +1,4 @@
+import configuration from '../engineering/evidence/configuration.json';
 import {execFile} from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -141,14 +142,20 @@ export function mountValidationEvidence(app:Express){
  }));
  app.get('/api/validation/status',wrap(async(_req,res)=>{
   const evidence=await list('evidence'),reviews=await list('reviews'),problems=await cases(),closures=(await list('events')).filter(x=>x.state==='Closed');
-  return res.json({release:'BLOCKED',tests,records:evidence.map(({content,...x})=>({...x,integrity:intact(evidence.find(r=>r.id===x.id))})),reviews,problems,closures});
+  return res.json({release:'BLOCKED',configuration,tests,records:evidence.map(({content,...x})=>({...x,integrity:intact(evidence.find(r=>r.id===x.id))})),reviews,problems,closures});
  }));
  app.post('/api/validation/evidence',wrap(async(req,res)=>{
   const b=req.body||{};
   if(!revisionValid(b)||!tests.includes(b.testId)||!safeToken(b.firmware)||!safeToken(b.calibration)||!(/^[a-f0-9]{40}$/.test(b.commit||''))||!['SIMULATED','NATIVE','ESP32','PHYSICAL','USABILITY'].includes(b.environment)||!['PASS','FAIL','BLOCKED'].includes(b.result)||typeof b.content!=='string'||!b.content.trim()||Buffer.byteLength(b.content)>100000||b.noPatientData!==true)return res.status(400).json({error:'Invalid evidence metadata or content'});
+  const {expected,observed,description,filename,corrects}=b;
+  if(![expected,observed,description].every(validText)||typeof filename!=='string'||!/^[a-zA-Z0-9_-]{1,100}\.(txt|log|json|csv)$/i.test(filename)||b.content.includes('\0'))
+   return res.status(400).json({error:'Valid text filename, description and expectations required'});
+  if(corrects&&!(await list('evidence')).some(r=>r.id===corrects&&r.testId===b.testId))
+   return res.status(400).json({error:'Missing original test record'});
+  if(filename.toLowerCase().endsWith('.json'))try{JSON.parse(b.content)}catch{return res.status(400).json({error:'Malformed JSON evidence'})}
   const key=req.header('Idempotency-Key');
   if(key!==undefined&&!safeToken(key))return res.status(400).json({error:'Invalid request key'});
-  const id=key?hash(JSON.stringify([(req as any).auth.user.id,key])).slice(0,36):crypto.randomUUID();const row={id,testId:b.testId,firmware:b.firmware,calibration:b.calibration,commit:b.commit,environment:b.environment,result:b.result,content:b.content,sha256:hash(b.content),tester:(req as any).auth.user.id,date:new Date().toISOString()};
+  const id=key?hash(JSON.stringify([(req as any).auth.user.id,key])).slice(0,36):crypto.randomUUID();const row={id,expected,observed,description,filename,corrects:corrects||null,application:b.commit,testId:b.testId,firmware:b.firmware,calibration:b.calibration,commit:b.commit,environment:b.environment,result:b.result,content:b.content,sha256:hash(b.content),tester:(req as any).auth.user.id,date:new Date().toISOString()};
   await save('evidence',id,{...row,digest:hash(JSON.stringify(row))});const {content,...meta}=row;return res.status(201).json(meta);
  }));
  app.get('/api/validation/evidence/:id',wrap(async(req,res)=>{
