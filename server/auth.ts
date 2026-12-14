@@ -9,7 +9,7 @@ const SESSION_DAYS = Number(process.env.SESSION_DAYS || 7);
 function hashToken(token: string) { return crypto.createHash('sha256').update(token).digest('hex'); }
 function parseCookies(header: string | undefined) {
   const out: Record<string,string> = {};
-  for (const part of (header || '').split(';')) { const i = part.indexOf('='); if (i > 0) out[part.slice(0,i).trim()] = decodeURIComponent(part.slice(i+1).trim()); }
+  for (const part of (header || '').split(';')) { const i = part.indexOf('='); if (i > 0) { try { out[part.slice(0,i).trim()] = decodeURIComponent(part.slice(i+1).trim()); } catch { return {}; } } }
   return out;
 }
 export function hashPassword(password: string) {

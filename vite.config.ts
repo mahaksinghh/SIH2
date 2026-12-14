@@ -5,6 +5,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    build: {outDir:'dist/client'},
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
@@ -12,6 +13,7 @@ export default defineConfig(() => {
       },
     },
     server: {
+      fs: {deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/.validation-private/**','**/server/data/**']},
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

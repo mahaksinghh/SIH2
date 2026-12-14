@@ -17,7 +17,7 @@ import { assessClinicalKnowledge } from './src/services/clinicalKnowledge';
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
 
 app.disable('x-powered-by');
 app.use(requestId);
@@ -41,7 +41,7 @@ app.post('/api/auth/signup', async (req, res) => {
   const session = await createSession(user.id);
   res.setHeader('Set-Cookie', sessionCookie(session.token, session.expiresAt));
   await database.addAuditLog({ actorUserId: user.id, action: 'LOGIN', resource: 'session', requestId: (req as any).requestId });
-  return res.status(201).json({ user: { ...user, passwordHash: undefined }, expiresAt: session.expiresAt });
+  return res.status(201).json({ user: { ...user, passwordHash: undefined, password_hash: undefined }, expiresAt: session.expiresAt });
 });
 
 app.post('/api/auth/demo-login', async (req, res) => {
@@ -60,7 +60,7 @@ app.post('/api/auth/demo-login', async (req, res) => {
   const session = await createSession(user.id);
   res.setHeader('Set-Cookie', sessionCookie(session.token, session.expiresAt));
   await database.addAuditLog({ actorUserId: user.id, action: 'DEMO_LOGIN', resource: 'session', requestId: (req as any).requestId });
-  const { passwordHash, ...safeUser } = user;
+  const { passwordHash, password_hash, ...safeUser } = user as any;
   return res.json({ user: safeUser, expiresAt: session.expiresAt, demo: true });
 });
 
@@ -72,14 +72,14 @@ app.post('/api/auth/login', async (req, res) => {
   const session = await createSession(user.id);
   res.setHeader('Set-Cookie', sessionCookie(session.token, session.expiresAt));
   await database.addAuditLog({ actorUserId: user.id, action: 'LOGIN', resource: 'session', requestId: (req as any).requestId });
-  const { passwordHash, ...safeUser } = user;
+  const { passwordHash, password_hash, ...safeUser } = user as any;
   return res.json({ user: safeUser, expiresAt: session.expiresAt });
 });
 
 app.get('/api/auth/session', async (req, res) => {
   const auth = await resolveSession(req);
   if (!auth) return res.status(401).json({ authenticated: false });
-  const { passwordHash, ...safeUser } = auth.user;
+  const { passwordHash, password_hash, ...safeUser } = auth.user as any;
   return res.json({ authenticated: true, user: safeUser, expiresAt: auth.session.expiresAt });
 });
 
@@ -206,7 +206,16 @@ app.post('/api/users', requireAuth, async (req, res) => {
   if (auth.user.role !== 'ADMIN' && auth.user.id !== String(user.id)) {
     return res.status(403).json({ error: 'You can only update your own user record' });
   }
-  return res.status(201).json({ user: await database.upsertUser(user) });
+  const existing = await database.getUser(String(user.id));
+  if (!existing) return res.status(404).json({error:'Unknown user'});
+  if ((user.role !== undefined && user.role !== existing.role) || 'passwordHash' in user || 'password_hash' in user)
+    return res.status(403).json({error:'Protected account fields'});
+  const profile = {...existing};
+  for (const key of ['fullName','preferredLanguage','age','location','emergencyContact','healthProfileCompleted'] as const)
+    if (Object.hasOwn(user,key)) Object.assign(profile,{[key]:user[key]});
+  const saved:any = await database.upsertUser(profile);
+  const {passwordHash, password_hash, ...publicUser} = saved;
+  return res.status(201).json({user:publicUser});
 });
 
 app.get('/api/users/:userId/profile', requireUserAccess(),  async (req, res) => {
@@ -1726,15 +1735,15 @@ async function setupViteOrStatic() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = path.join(process.cwd(), 'dist','client');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`StreeSure server running at http://0.0.0.0:${PORT}`);
+  app.listen(PORT, process.env.HOST || '127.0.0.1', () => {
+    console.log(`StreeSure server running at http://${process.env.HOST || '127.0.0.1'}:${PORT}`);
   });
 }
 

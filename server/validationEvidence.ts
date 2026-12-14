@@ -3,10 +3,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import { requireRole } from './auth';
-import { assessTrace } from './validationTrace';
+import { classify } from '../src/hardware/metabolicProtocol';
+import { assessTrace, requiredEnvironments } from './validationTrace';
 const tests = [...Array.from({length:14},(_,i)=>'T3-'+String(i+1).padStart(2,'0')),...Array.from({length:7},(_,i)=>'T1-'+String(i+1).padStart(2,'0')),'L2',...Array.from({length:7},(_,i)=>'T4-'+String(i+1).padStart(2,'0'))];
 const root=()=>path.resolve(process.env.STREESURE_VALIDATION_DIR || '.validation-private');
 const hash=(s:string)=>crypto.createHash('sha256').update(s).digest('hex');
+function intact(row:any){
+ const {digest,...fields}=row;
+ return hash(row.content)===row.sha256 && digest===hash(JSON.stringify(fields));
+}
+const revisionValid=(b:any)=>typeof b.commit==='string'&&/^[a-f0-9]{40}$/.test(b.commit)&&safeToken(b.firmware)&&safeToken(b.calibration);
 const idPattern=/^[a-f0-9-]{36}$/;
 const safeToken=(x:unknown)=>typeof x==='string'&&/^[A-Za-z0-9._-]{1,80}$/.test(x);
 async function save(dir:string,id:string,value:unknown){await fs.mkdir(path.join(root(),dir),{recursive:true,mode:0o700});await fs.writeFile(path.join(root(),dir,id+'.json'),JSON.stringify(value),{flag:'wx',mode:0o600});}
@@ -16,48 +22,55 @@ export function mountValidationEvidence(app:Express){
  const admin=requireRole('ADMIN');
  app.use('/api/validation',admin,(req,res,next)=>{
   res.setHeader('Cache-Control','no-store');
+  if((req as any).auth.user.id==='admin_demo_01')return res.status(403).json({error:'Demo account prohibited'});
   if(process.env.STREESURE_VALIDATION_ENABLED!=='true')return res.status(503).json({error:'Engineering evidence service disabled'});
   if(req.method!=='GET'&&req.headers['sec-fetch-site']==='cross-site')return res.status(403).json({error:'Cross-site write rejected'});
   if(req.method!=='GET'&&!req.is('application/json'))return res.status(415).json({error:'JSON required'});
   next();
  });
+ app.post('/api/validation/simulate', (req,res)=>{
+  const {analyte,value,hours,range}=req.body||{};
+  try {res.json({environment:'SIMULATED',...classify(analyte,value,hours,range)});}
+  catch {res.status(400).json({error:'Invalid simulation'});}
+ });
  app.get('/api/validation/traceability',wrap(async(req,res)=>{
   const {commit,firmware,calibration}=req.query;
   if(typeof commit!=='string'||!(/^[a-f0-9]{40}$/.test(commit))||typeof firmware!=='string'||typeof calibration!=='string'||!safeToken(firmware)||!safeToken(calibration))return res.status(400).json({error:'Exact revision required'});
-  const records=(await list('evidence')).map(r=>({...r,integrity:hash(r.content)===r.sha256}));
+  const records=(await list('evidence')).map(r=>({...r,integrity:intact(r)}));
   return res.json(assessTrace(records,await list('reviews'),await list('problems'),await list('closures'),{commit,firmware,calibration}));
  }));
  app.get('/api/validation/status',wrap(async(_req,res)=>{
   const evidence=await list('evidence'),reviews=await list('reviews'),problems=await list('problems'),closures=await list('closures');
-  return res.json({release:'BLOCKED',tests,records:evidence.map(({content,...x})=>({...x,integrity:hash(content)===x.sha256})),reviews,problems,closures});
+  return res.json({release:'BLOCKED',tests,records:evidence.map(({content,...x})=>({...x,integrity:intact(evidence.find(r=>r.id===x.id))})),reviews,problems,closures});
  }));
  app.post('/api/validation/evidence',wrap(async(req,res)=>{
   const b=req.body||{};
-  if(!tests.includes(b.testId)||!safeToken(b.firmware)||!safeToken(b.calibration)||!(/^[a-f0-9]{40}$/.test(b.commit||''))||!['SIMULATED','NATIVE','ESP32','PHYSICAL','USABILITY'].includes(b.environment)||!['PASS','FAIL','BLOCKED'].includes(b.result)||typeof b.content!=='string'||!b.content.trim()||Buffer.byteLength(b.content)>100000||b.noPatientData!==true)return res.status(400).json({error:'Invalid evidence metadata or content'});
+  if(!revisionValid(b)||!tests.includes(b.testId)||!safeToken(b.firmware)||!safeToken(b.calibration)||!(/^[a-f0-9]{40}$/.test(b.commit||''))||!['SIMULATED','NATIVE','ESP32','PHYSICAL','USABILITY'].includes(b.environment)||!['PASS','FAIL','BLOCKED'].includes(b.result)||typeof b.content!=='string'||!b.content.trim()||Buffer.byteLength(b.content)>100000||b.noPatientData!==true)return res.status(400).json({error:'Invalid evidence metadata or content'});
   const id=crypto.randomUUID();const row={id,testId:b.testId,firmware:b.firmware,calibration:b.calibration,commit:b.commit,environment:b.environment,result:b.result,content:b.content,sha256:hash(b.content),tester:(req as any).auth.user.id,date:new Date().toISOString()};
-  await save('evidence',id,row);const {content,...meta}=row;return res.status(201).json(meta);
+  await save('evidence',id,{...row,digest:hash(JSON.stringify(row))});const {content,...meta}=row;return res.status(201).json(meta);
  }));
  app.get('/api/validation/evidence/:id',wrap(async(req,res)=>{
   if(!idPattern.test(req.params.id))return res.status(400).json({error:'Invalid ID'});
   const row=(await list('evidence')).find(x=>x.id===req.params.id);
   if(!row)return res.status(404).json({error:'Not found'});
-  if(hash(row.content)!==row.sha256)return res.status(409).json({error:'Integrity failure'});
+  if(!intact(row))return res.status(409).json({error:'Integrity failure'});
   return res.json(row);
  }));
  app.post('/api/validation/reviews',wrap(async(req,res)=>{
   const b=req.body||{},row=(await list('evidence')).find(x=>x.id===b.evidenceId),reviewer=(req as any).auth.user.id;
-  if(!row||row.tester===reviewer||hash(row.content)!==row.sha256||!['ACCEPT','REJECT'].includes(b.decision))return res.status(400).json({error:'Independent reviewer and intact evidence required'});
+  if(!row||row.tester===reviewer||!intact(row)||!['ACCEPT','REJECT'].includes(b.decision))return res.status(400).json({error:'Independent reviewer and intact evidence required'});
   const id=crypto.randomUUID();await save('reviews',id,{id,evidenceId:row.id,sha256:row.sha256,reviewer,decision:b.decision,date:new Date().toISOString()});return res.status(201).json({id});
  }));
  app.post('/api/validation/problems',wrap(async(req,res)=>{
-  const b=req.body||{};if(!tests.includes(b.testId)||typeof b.description!=='string'||!b.description.trim()||b.description.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Invalid problem'});
-  const id=crypto.randomUUID();await save('problems',id,{id,testId:b.testId,description:b.description,actor:(req as any).auth.user.id,date:new Date().toISOString()});return res.status(201).json({id});
+  const b=req.body||{};if(!revisionValid(b)||!tests.includes(b.testId)||typeof b.description!=='string'||!b.description.trim()||b.description.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Invalid problem'});
+  const id=crypto.randomUUID();await save('problems',id,{id,testId:b.testId,description:b.description,commit:b.commit,firmware:b.firmware,calibration:b.calibration,actor:(req as any).auth.user.id,date:new Date().toISOString()});return res.status(201).json({id});
  }));
  app.post('/api/validation/closures',wrap(async(req,res)=>{
   const b=req.body||{},actor=(req as any).auth.user.id;
   const problem=(await list('problems')).find(x=>x.id===b.problemId),row=(await list('evidence')).find(x=>x.id===b.evidenceId);
   const reviews=await list('reviews');
-  if(!problem||!row||row.date<problem.date||problem.actor===actor||row.tester===actor||row.testId!==problem.testId||row.result!=='PASS'||hash(row.content)!==row.sha256||!reviews.some(x=>x.evidenceId===row.id&&x.sha256===row.sha256&&x.decision==='ACCEPT')||reviews.some(x=>x.evidenceId===row.id&&x.decision==='REJECT')||typeof b.rootCause!=='string'||!b.rootCause.trim()||b.rootCause.length>2000||typeof b.fix!=='string'||!b.fix.trim()||b.fix.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Independent closure and reviewed regression evidence required'});
+  const superseded=row&&(await list('evidence')).some(x=>x.testId===row.testId&&x.environment===row.environment&&x.commit===row.commit&&x.firmware===row.firmware&&x.calibration===row.calibration&&x.result==='FAIL'&&x.date>=row.date);
+  if(!problem||!row||superseded||!requiredEnvironments(problem.testId).includes(row.environment)||row.commit!==problem.commit||row.firmware!==problem.firmware||row.calibration!==problem.calibration||row.date<=problem.date||problem.actor===actor||row.tester===actor||row.testId!==problem.testId||row.result!=='PASS'||!intact(row)||!reviews.some(x=>x.evidenceId===row.id&&x.sha256===row.sha256&&x.decision==='ACCEPT')||reviews.some(x=>x.evidenceId===row.id&&x.decision==='REJECT')||typeof b.rootCause!=='string'||!b.rootCause.trim()||b.rootCause.length>2000||typeof b.fix!=='string'||!b.fix.trim()||b.fix.length>2000||b.noPatientData!==true)return res.status(400).json({error:'Independent closure and reviewed regression evidence required'});
   const id=crypto.randomUUID();await save('closures',id,{id,problemId:problem.id,evidenceId:row.id,actor,rootCause:b.rootCause,fix:b.fix,date:new Date().toISOString()});return res.status(201).json({id});
  }));
 }
