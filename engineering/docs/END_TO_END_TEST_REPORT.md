@@ -1,0 +1,7 @@
+# Browser and running-server report
+
+The integration harness builds on a production CJS server with independent temporary administrator sessions, synthetic evidence and restart checks. Chromium uses a 390 × 844 viewport. The harness verifies no horizontal overflow, blank fasting rejection, 13 simulator wording cases, units, consultation guidance and disclaimers. It tests a mock GATT interruption, reconnect, persisted history, explicit source labels, injected reader faults, network loss and timeout recovery. Calibration tests exercise malformed data, charts for all analytes, download, reimport, tamper rejection and a frozen repeatability study.
+
+The browser files a problem, advances it through regression, submits evidence, changes to a second identity, reloads, inspects and reviews the evidence, records closure, reopens with a reason and checks the downloaded assessment. The API readback verifies history and identity. The browser trace includes the synthetic workflow. Failed network events from injected interruptions are intentional. Browser crashes and unhandled page errors fail the run.
+
+Firefox covers the simulator and access boundary. The Chromium BLE fixture implements the GATT interface in memory. Neither browser run establishes live radio compatibility. Devices without navigator.bluetooth receive an explicit unavailable message. The legacy application smoke and E2E checks use a separate development process with demo accounts and the isolated database. See regression.log for actual outcomes.

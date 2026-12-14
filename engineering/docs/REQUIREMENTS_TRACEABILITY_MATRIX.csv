@@ -1,83 +1,83 @@
-ID,Requested,Implemented,Executed,Result,Evidence,Remaining issue
-SR-01,Reaction timing,Partial,Host subset,BLOCKED,T1-02,Requires independent review and target or physical evidence
-SR-02,Repeatability,Partial,Host subset,BLOCKED,T1-01,Requires independent review and target or physical evidence
-SR-03,Measurement fault handling,Partial,Host subset,BLOCKED,"T1-03, T1-04, T4-06",Requires independent review and target or physical evidence
-SR-04,Out-of-range result handling,Partial,Host subset,BLOCKED,T3-11,Requires independent review and target or physical evidence
-SR-05,Calibration integrity,Partial,Host subset,BLOCKED,"T1-06, L2",Requires independent review and target or physical evidence
-SR-06,Fasting information,Partial,Host subset,BLOCKED,"T3-12, T4-01",Requires independent review and target or physical evidence
-SR-07,Glucose interpretation,Partial,Host subset,BLOCKED,"T3-01, T3-02, T3-03, T3-04, T3-05, T3-06",Requires independent review and target or physical evidence
-SR-08,Cholesterol and triglyceride interpretation,Partial,Host subset,BLOCKED,"T3-07, T3-08, T3-09, T3-10",Requires independent review and target or physical evidence
-SR-09,Classification and displayed rounding boundaries,Partial,Host subset,BLOCKED,"T3-01, T3-02, T3-03, T3-04, T3-05, T3-06, T3-07, T3-08, T3-09, T3-14",Requires independent review and target or physical evidence
-SR-10,Screening-only language,Partial,Host subset,BLOCKED,"T3-13, T4-05",Requires independent review and target or physical evidence
-SR-11,"Advice, disclaimers and confirmation",Partial,Host subset,BLOCKED,"T4-02, T4-05",Requires independent review and target or physical evidence
-SR-12,Communication and provenance,Partial,Host subset,BLOCKED,"T1-05, T4-03, T4-04",Requires independent review and target or physical evidence
-SR-13,Deterministic behavior,Partial,Host subset,BLOCKED,T1-07,Requires independent review and target or physical evidence
-T3-01,Fasting glucose 99 mg/dL returns Normal.,Yes,Native,PASS,regression.log T3_01,ESP32 execution pending
-T3-02,Fasting glucose 100 mg/dL returns the prediabetes-associated range.,Yes,Native,PASS,regression.log T3_02,ESP32 execution pending
-T3-03,Fasting glucose 125 mg/dL returns the prediabetes-associated range.,Yes,Native,PASS,regression.log T3_03,ESP32 execution pending
-T3-04,Fasting glucose 126 mg/dL returns the diabetes-associated range.,Yes,Native,PASS,regression.log T3_04,ESP32 execution pending
-T3-05,Random glucose 199 mg/dL returns No flag; repeat fasting.,Yes,Native,PASS,regression.log T3_05,ESP32 execution pending
-T3-06,Random glucose 200 mg/dL returns High.,Yes,Native,PASS,regression.log T3_06,ESP32 execution pending
-T3-07,Total cholesterol boundaries:,Yes,Native,PASS,regression.log T3_07,ESP32 execution pending
-T3-08,Triglyceride boundaries:,Yes,Native,PASS,regression.log T3_08,ESP32 execution pending
-T3-09,Triglycerides 499 and 500 mg/dL.,Yes,Native,PASS,regression.log T3_09,ESP32 execution pending
-T3-10,"Triglyceride measurement with insufficient fasting duration, including 300 mg/dL after 8 hours.",Yes,Native,PASS,regression.log T3_10,ESP32 execution pending
-T3-11,"Below-range and above-range handling for all three analytes, with no misleading numeric output.",Yes,Native,PASS,regression.log T3_11,ESP32 execution pending
-T3-12,Missing fasting information must be rejected.,Yes,Native,PASS,regression.log T3_12,ESP32 execution pending
-T3-13,"Metabolic result strings must not contain unsupported PCOS diagnoses, diagnostic claims or combined risk percentages.",Yes,Native,PASS,regression.log T3_13,ESP32 execution pending
-T3-14,"Verify all relevant decimal rounding boundaries, including values immediately below, at and above the rounding threshold.",Yes,Native,PASS,regression.log T3_14,ESP32 execution pending
-T1-01,Synthetic 30 x 3 envelope,Partial,Host subset,BLOCKED,regression.log,Approved locked limit and physical reads
-T1-02,"Early, start, end, late",Partial,Host subset,BLOCKED,regression.log,Approved windows and sensor timing
-T1-03,"Injected strip, dark, LED, voltage",Partial,Host subset,BLOCKED,regression.log,Physical faults and reference cards
-T1-04,Synthetic clipping and suppression,Partial,Host subset,BLOCKED,regression.log,Characterize sensor
-T1-05,Offline 100 frames,Partial,Host subset,BLOCKED,regression.log,Protocol version and radio interoperability
-T1-06,"CRC, version, invalid slope",Partial,Host subset,BLOCKED,regression.log,Boot loader and physical storage
-T1-07,Repeated injected sequence,Partial,Host subset,BLOCKED,regression.log,Recorded raw replay across devices
-L2,Synthetic two-lot regression,Partial,Host subset,BLOCKED,regression.log,"Preregistered split, control solutions and review"
-T4-01,Fasting required,Partial,Host subset,BLOCKED,regression.log,Physical session
-T4-02,Synthetic browser simulator,Partial,Host subset,BLOCKED,regression.log,Complete strip-to-app chain
-T4-03,Interrupted mock transport,Partial,Host subset,BLOCKED,regression.log,Physical reconnect
-T4-04,20 serialized synthetic rows,Partial,Host subset,BLOCKED,regression.log,Persistent device history inspection
-T4-05,Label checks,Partial,Host subset,BLOCKED,regression.log,Complete screenshot review
-T4-06,Fault suppression in C,Partial,Host subset,BLOCKED,regression.log,Device error-to-screen mapping
-T4-07,Independent usability,Partial,No,BLOCKED,EXECUTION.md,Five independent testers
-AC-01,Repository audited.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-02,Existing functionality preserved.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-03,All seven previously pending software implementations completed.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-04,BLE adapter integration implemented.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-05,Mock BLE regression tests passed.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-06,Calibration dashboard functional.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-07,Calibration graphs functional.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-08,Calibration mathematical tests passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-09,CAPA backend functional.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-10,CAPA frontend functional.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-11,CAPA lifecycle tests passed.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-12,Evidence storage functional.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-13,Evidence integrity verification functional.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-14,Evidence API security tests passed.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-15,Evidence persistence and restart tests passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-16,Automated SR-01 to SR-13 traceability functional.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-17,Traceability tests passed.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-18,All 14 T3 native test groups passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-19,All software-feasible T1 tests passed.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-20,All software-feasible T4 tests passed.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-21,Complete native C regression suite passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-22,Python regression suite passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-23,TypeScript regression suite passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-24,PlatformIO native tests passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-25,ESP32 firmware cross-compilation passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-26,Backend integration tests passed.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-27,Browser E2E tests passed.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-28,Existing application regression tests passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-29,TypeScript compilation passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-30,Production application build passed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-31,Required security issues resolved.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-32,No unresolved critical software defects.,Partial or pending,See scope,BLOCKED,regression.log / HANDOVER.md / Git history,See limitations and coverage in handover
-AC-33,Engineering Validation Centre operational.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-34,Software verification report generated.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-35,Regression evidence preserved.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-36,Hardware-dependent tasks correctly identified.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-37,Release gate remains fail-closed for medical-device release.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-38,All source changes committed.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
-AC-39,Final GitHub Actions results verified.,Partial or pending,No,BLOCKED,No remote run verified,See limitations and coverage in handover
-AC-40,Final commit SHA recorded.,Yes,See scope,PASS,regression.log / HANDOVER.md / Git history,
+ID,Requested,Implemented,Executed,Software result,Evidence,Remaining issue,Release evidence
+SR-01,Reaction timing,Yes,Local software suite,PASS,T1-02,Physical and reviewed evidence pending,BLOCKED
+SR-02,Repeatability,Yes,Local software suite,PASS,T1-01,Physical and reviewed evidence pending,BLOCKED
+SR-03,Measurement fault handling,Yes,Local software suite,PASS,"T1-03, T1-04, T4-06",Physical and reviewed evidence pending,BLOCKED
+SR-04,Out-of-range result handling,Yes,Local software suite,PASS,T3-11,Physical and reviewed evidence pending,BLOCKED
+SR-05,Calibration integrity,Yes,Local software suite,PASS,"T1-06, L2",Physical and reviewed evidence pending,BLOCKED
+SR-06,Fasting information,Yes,Local software suite,PASS,"T3-12, T4-01",Physical and reviewed evidence pending,BLOCKED
+SR-07,Glucose interpretation,Yes,Local software suite,PASS,"T3-01, T3-02, T3-03, T3-04, T3-05, T3-06",Physical and reviewed evidence pending,BLOCKED
+SR-08,Cholesterol and triglyceride interpretation,Yes,Local software suite,PASS,"T3-07, T3-08, T3-09, T3-10",Physical and reviewed evidence pending,BLOCKED
+SR-09,Classification and displayed rounding boundaries,Yes,Local software suite,PASS,"T3-01, T3-02, T3-03, T3-04, T3-05, T3-06, T3-07, T3-08, T3-09, T3-14",Physical and reviewed evidence pending,BLOCKED
+SR-10,Screening-only language,Yes,Local software suite,PASS,"T3-13, T4-05",Physical and reviewed evidence pending,BLOCKED
+SR-11,"Advice, disclaimers and confirmation",Yes,Local software suite,PASS,"T4-02, T4-05",Physical and reviewed evidence pending,BLOCKED
+SR-12,Communication and provenance,Yes,Local software suite,PASS,"T1-05, T4-03, T4-04",Physical and reviewed evidence pending,BLOCKED
+SR-13,Deterministic behavior,Yes,Local software suite,PASS,T1-07,Physical and reviewed evidence pending,BLOCKED
+T3-01,Fasting glucose 99 mg/dL returns Normal.,Yes,Local software suite,PASS,regression.log T3_01,ESP32 execution pending,BLOCKED
+T3-02,Fasting glucose 100 mg/dL returns the prediabetes-associated range.,Yes,Local software suite,PASS,regression.log T3_02,ESP32 execution pending,BLOCKED
+T3-03,Fasting glucose 125 mg/dL returns the prediabetes-associated range.,Yes,Local software suite,PASS,regression.log T3_03,ESP32 execution pending,BLOCKED
+T3-04,Fasting glucose 126 mg/dL returns the diabetes-associated range.,Yes,Local software suite,PASS,regression.log T3_04,ESP32 execution pending,BLOCKED
+T3-05,Random glucose 199 mg/dL returns No flag; repeat fasting.,Yes,Local software suite,PASS,regression.log T3_05,ESP32 execution pending,BLOCKED
+T3-06,Random glucose 200 mg/dL returns High.,Yes,Local software suite,PASS,regression.log T3_06,ESP32 execution pending,BLOCKED
+T3-07,Total cholesterol boundaries:,Yes,Local software suite,PASS,regression.log T3_07,ESP32 execution pending,BLOCKED
+T3-08,Triglyceride boundaries:,Yes,Local software suite,PASS,regression.log T3_08,ESP32 execution pending,BLOCKED
+T3-09,Triglycerides 499 and 500 mg/dL.,Yes,Local software suite,PASS,regression.log T3_09,ESP32 execution pending,BLOCKED
+T3-10,"Triglyceride measurement with insufficient fasting duration, including 300 mg/dL after 8 hours.",Yes,Local software suite,PASS,regression.log T3_10,ESP32 execution pending,BLOCKED
+T3-11,"Below-range and above-range handling for all three analytes, with no misleading numeric output.",Yes,Local software suite,PASS,regression.log T3_11,ESP32 execution pending,BLOCKED
+T3-12,Missing fasting information must be rejected.,Yes,Local software suite,PASS,regression.log T3_12,ESP32 execution pending,BLOCKED
+T3-13,"Metabolic result strings must not contain unsupported PCOS diagnoses, diagnostic claims or combined risk percentages.",Yes,Local software suite,PASS,regression.log T3_13,ESP32 execution pending,BLOCKED
+T3-14,"Verify all relevant decimal rounding boundaries, including values immediately below, at and above the rounding threshold.",Yes,Local software suite,PASS,regression.log T3_14,ESP32 execution pending,BLOCKED
+T1-01,Locked 30-read baseline and three-day drift,Yes,Local software suite,PASS,test_lock.py and flows.mjs,Card measurements,BLOCKED
+T1-02,"Early, start, inside, end and late",Yes,Local software suite,PASS,reader.c and native_verify.c,Approved strip insert and clock,BLOCKED
+T1-03,"Injected identification, darkness, LED and voltage",Yes,Local software suite,PASS,native_verify.c,"Optics, power and strips",BLOCKED
+T1-04,"Saturation, invalid values and suppression",Yes,Local software suite,PASS,reader.c and native_verify.c,Real optical clipping,BLOCKED
+T1-05,"100 packets, truncation, CRC, identity and mock link",Yes,Local software suite,PASS,bench.test.ts and native_verify.c,Radio and signed wire profile,BLOCKED
+T1-06,"Coefficient decoding, CRC and wrong version",Yes,Local software suite,PASS,native_verify.c and test_lock.py,Device boot storage,BLOCKED
+T1-07,Three byte-identical CSV replays and category parity,Yes,Local software suite,PASS,replay.c and parity.mjs,Board stream comparison,BLOCKED
+L2,Held-out controls and two-lot analysis,Yes,Local software suite,PASS,"test_analysis.py, test_lock.py and flows.mjs",Control solutions and two real strip lots,BLOCKED
+T4-01,Blank fasting rejected,Yes,Local software suite,PASS,integration.mjs,Device workflow,BLOCKED
+T4-02,"Synthetic GATT read, classification and storage",Yes,Local software suite,PASS,flows.mjs,Strip-to-phone test,BLOCKED
+T4-03,"Disconnect, cancellation, timeout and recovery",Yes,Local software suite,PASS,bench.test.ts and flows.mjs,Physical interruption,BLOCKED
+T4-04,20 persisted frames checked after restart,Yes,Local software suite,PASS,flows.mjs,Physical record inspection,BLOCKED
+T4-05,13 synthetic wording screenshots,Yes,Local software suite,PASS,flows.mjs,Independent screenshot review,BLOCKED
+T4-06,Firmware fault suppression and nine simulated messages,Yes,Local software suite,PASS,reader.c and flows.mjs,Physical fault transport needs approved encoding,BLOCKED
+T4-07,Independent usability,Protocol and template,No,NOT RUN,EXECUTION.md,Five independent participants required,BLOCKED
+AC-01,Repository audited.,Yes,Local software suite,PASS,Git history and baseline handover,,Software checklist only
+AC-02,Existing functionality preserved.,Yes,Local software suite,PASS,18 application checks and four smoke checks,,Software checklist only
+AC-03,All seven previously pending software implementations completed.,Yes,Local software suite,PASS,SOFTWARE_VERIFICATION.md,,Software checklist only
+AC-04,BLE adapter integration implemented.,Yes,Local software suite,PASS,flows.mjs mockReader,,Software checklist only
+AC-05,Mock BLE regression tests passed.,Yes,Local software suite,PASS,bench.test.ts,,Software checklist only
+AC-06,Calibration dashboard functional.,Yes,Local software suite,PASS,flows.mjs calibration,,Software checklist only
+AC-07,Calibration graphs functional.,Yes,Local software suite,PASS,plots.png,,Software checklist only
+AC-08,Calibration mathematical tests passed.,Yes,Local software suite,PASS,test_lock.py and test_analysis.py,,Software checklist only
+AC-09,CAPA backend functional.,Yes,Local software suite,PASS,integration.mjs,,Software checklist only
+AC-10,CAPA frontend functional.,Yes,Local software suite,PASS,closed.png,,Software checklist only
+AC-11,CAPA lifecycle tests passed.,Yes,Local software suite,PASS,flows.mjs lifecycle,,Software checklist only
+AC-12,Evidence storage functional.,Yes,Local software suite,PASS,security.mjs,,Software checklist only
+AC-13,Evidence integrity verification functional.,Yes,Local software suite,PASS,security.mjs and integration.mjs,,Software checklist only
+AC-14,Evidence API security tests passed.,Yes,Local software suite,PASS,security.mjs,,Software checklist only
+AC-15,Evidence persistence and restart tests passed.,Yes,Local software suite,PASS,security.mjs recovery,,Software checklist only
+AC-16,Automated SR-01 to SR-13 traceability functional.,Yes,Local software suite,PASS,validationTrace.ts and trace download,,Software checklist only
+AC-17,Traceability tests passed.,Yes,Local software suite,PASS,bench.test.ts,,Software checklist only
+AC-18,All 14 T3 native test groups passed.,Yes,Local software suite,PASS,Unity native log,,Software checklist only
+AC-19,All software-feasible T1 tests passed.,Yes,Local software suite,PASS,T1-01 to T1-07,,Software checklist only
+AC-20,All software-feasible T4 tests passed.,Yes,Local software suite,PASS,T4-01 to T4-06,,Software checklist only
+AC-21,Complete native C regression suite passed.,Yes,Local software suite,PASS,native_verify.sh,,Software checklist only
+AC-22,Python regression suite passed.,Yes,Local software suite,PASS,Python unittest output,,Software checklist only
+AC-23,TypeScript regression suite passed.,Yes,Local software suite,PASS,Node test output,,Software checklist only
+AC-24,PlatformIO native tests passed.,Yes,Local software suite,PASS,Unity native output,,Software checklist only
+AC-25,ESP32 firmware cross-compilation passed.,Yes,Local software suite,PASS,esp32dev build,,Software checklist only
+AC-26,Backend integration tests passed.,Yes,Local software suite,PASS,integration.mjs,,Software checklist only
+AC-27,Browser E2E tests passed.,Yes,Local software suite,PASS,Chromium trace and Firefox screenshot,,Software checklist only
+AC-28,Existing application regression tests passed.,Yes,Local software suite,PASS,Phase 16 and smoke output,,Software checklist only
+AC-29,TypeScript compilation passed.,Yes,Local software suite,PASS,tsc --noEmit,,Software checklist only
+AC-30,Production application build passed.,Yes,Local software suite,PASS,Vite and esbuild output,,Software checklist only
+AC-31,Required security issues resolved.,Yes,Local software suite,PASS,SECURITY_VERIFICATION_REPORT.md,Limited to reviewed engineering paths. Independent security review pending.,Software checklist only
+AC-32,No unresolved critical software defects.,Yes,Local software suite,PASS,CAPA_REGISTER.csv and security scope,Limited to reviewed engineering paths. Independent security review pending.,Software checklist only
+AC-33,Engineering Validation Centre operational.,Yes,Local software suite,PASS,integration.mjs,,Software checklist only
+AC-34,Software verification report generated.,Yes,Local software suite,PASS,verify_report.py,,Software checklist only
+AC-35,Regression evidence preserved.,Yes,Local software suite,PASS,Artifact manifest,,Software checklist only
+AC-36,Hardware-dependent tasks correctly identified.,Yes,Local software suite,PASS,HARDWARE_CONFIGURATION.csv,,Software checklist only
+AC-37,Release gate remains fail-closed for medical-device release.,Yes,Local software suite,PASS,release gate and integration.mjs,,Software checklist only
+AC-38,All source changes committed.,Yes,Bind at verification,NOT RUN,git status and commit list,See revision-bound matrix in evidence package,Software checklist only
+AC-39,Final GitHub Actions results verified.,Yes,Bind at verification,NOT RUN,GitHub Actions check on exact SHA,See revision-bound matrix in evidence package,Software checklist only
+AC-40,Final commit SHA recorded.,Yes,Bind at verification,NOT RUN,summary.json revision,See revision-bound matrix in evidence package,Software checklist only
