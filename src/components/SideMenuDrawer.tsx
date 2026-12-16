@@ -361,6 +361,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
 
           {/* Menu Items List (Scrollable) */}
           <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+            <a href="/validation" className="flex items-center justify-center gap-2 rounded-xl bg-rose-800 hover:bg-rose-900 px-4 py-3 text-sm font-semibold text-white text-center">Engineering Validation Centre <span aria-hidden="true">→</span></a>
             {filteredItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;

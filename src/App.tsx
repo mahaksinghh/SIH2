@@ -78,6 +78,7 @@ export default function App() {
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
   const [isVoiceSaathiOpen, setIsVoiceSaathiOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(() => {
+    if (window.location.pathname === '/validation') return false;
     try {
       const stored = localStorage.getItem('streesure_authenticated_user');
       const dismissed = sessionStorage.getItem('streesure_auth_dismissed');
@@ -262,6 +263,12 @@ export default function App() {
       <main className="flex-1">
         {activeTab === 'engineering_validation' && <EngineeringValidationView />}
         {activeTab === 'smart_kit' && <div className="max-w-5xl mx-auto p-4"><a href="/validation" className="underline text-rose-800">Engineering validation (synthetic only)</a></div>}
+        {activeTab === 'landing' && (
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-rose-50 px-3 py-2">
+            <a href="/validation" className="flex items-center justify-center gap-2 rounded-xl bg-rose-800 hover:bg-rose-900 px-4 py-3 text-sm font-semibold text-white text-center">Engineering Validation Centre <span aria-hidden="true">→</span></a>
+            <span className="text-xs text-rose-900">Engineering simulation only</span>
+          </div>
+        )}
         {/* LANDING PAGE */}
         {activeTab === 'landing' && (
           <LandingPage

@@ -395,6 +395,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             >
               🛡️ System Admin
             </button>
+            <div className="col-span-full"><a href="/validation" className="flex items-center justify-center gap-2 rounded-xl bg-rose-800 hover:bg-rose-900 px-4 py-3 text-sm font-semibold text-white text-center">Engineering Validation Centre <span aria-hidden="true">→</span></a></div>
             <button
               type="button"
               id="btn-demo-guest"
