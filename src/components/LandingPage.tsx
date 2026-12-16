@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Activity,
   Mic,
+  FlaskConical,
   Stethoscope,
   BookOpen,
   Heart,
@@ -189,7 +190,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {t('heroSubtitle')}
               </p>
 
-              {/* 3 Prominent Primary Action Buttons */}
+              {/* Primary actions */}
               <div className="flex flex-wrap items-center gap-3.5 pt-1">
                 <button
                   type="button"
@@ -201,6 +202,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <span>{t('startScreening')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
+
+                <a
+                  id="hero-validation-cta"
+                  href="/validation"
+                  className="inline-flex items-center gap-2 rounded-full bg-teal-800 px-5 py-3 text-sm font-bold text-white shadow-md transition hover:bg-teal-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-800"
+                >
+                  <FlaskConical aria-hidden="true" className="h-6 w-6 shrink-0" />
+                  <span>Engineering Validation</span>
+                </a>
 
                 <button
                   type="button"

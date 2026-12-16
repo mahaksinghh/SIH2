@@ -3,6 +3,7 @@ import {
   Heart,
   Globe,
   Mic,
+  FlaskConical,
   Calendar,
   User as UserIcon,
   ShoppingBag,
@@ -64,6 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const primaryNavLinks = [
     { id: 'landing', label: t('navHome'), icon: Heart },
     { id: 'screening', label: t('navScreen'), icon: Activity, badge: 'AI' },
+    { id: 'engineering_validation', label: 'Engineering Validation', icon: FlaskConical },
     { id: 'period_tracker', label: t('navPeriodTracker'), icon: Calendar },
     { id: 'doctors', label: t('navDoctors'), icon: Stethoscope },
     { id: 'anatomy3d', label: t('navAnatomy3D'), icon: Layers, isAction: true },
@@ -158,6 +160,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             {primaryNavLinks.map((link) => {
               const Icon = link.icon;
               const isActive = activeTab === link.id;
+
+              if (link.id === 'engineering_validation') {
+                return (
+                  <a key={link.id} href="/validation" aria-current={isActive ? 'page' : undefined}
+                    className="flex items-center gap-1.5 rounded-xl bg-teal-800 px-3 py-2 text-xs font-bold text-white hover:bg-teal-900">
+                    <Icon aria-hidden="true" className="h-5 w-5 shrink-0" />
+                    <span className="max-w-20 leading-tight">{link.label}</span>
+                  </a>
+                );
+              }
 
               if (link.isAction) {
                 return (
